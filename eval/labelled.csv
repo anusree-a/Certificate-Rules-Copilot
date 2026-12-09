@@ -1,0 +1,43 @@
+id,description,site,last_exam_raw,expected_category,expected_jurisdiction,expected_next_due
+1,Chain blk 2T,"Al Quoz Workshop, Dubai",12/03/2026,MANUAL_APPLIANCE,dubai,2026-09-12
+2,Chain block 3T,Mussafah Yard,14/01/2026,MANUAL_APPLIANCE,abu_dhabi,2027-01-14
+3,C/Block 1T,"Al Hamra Quarry, Ras Al Khaimah",2026-03-02,MANUAL_APPLIANCE,rak,2027-03-02
+4,Tirfor 1.6T,"JAFZA South, Jebel Ali",02/04/2026,MANUAL_APPLIANCE,dubai,2026-10-02
+5,Lever hoist 1.5T,ICAD 3 Workshop,17.02.26,MANUAL_APPLIANCE,abu_dhabi,2027-02-17
+6,Hydraulic jack 20T,RAKEZ Al Ghail,05-May-26,MANUAL_APPLIANCE,rak,2027-05-05
+7,Web sling 3m,Dubai Investments Park,10-Jun-26,ACCESSORY,dubai,2026-12-10
+8,Round sling 10T,Mussafah Yard,20/03/2026,ACCESSORY,abu_dhabi,2026-09-20
+9,Bow shackle 12T,RAKEZ Al Ghail,15 April 2026,ACCESSORY,rak,2026-10-15
+10,D shackle 2T,"Al Quoz Workshop, Dubai",2026.01.31,ACCESSORY,dubai,2026-07-31
+11,Eye bolt M20,"Khalifa Port Site, Abu Dhabi",31/08/2026,ACCESSORY,abu_dhabi,2027-02-28
+12,Lifting beam 10T,Al Hamra Quarry,28/01/2026,ACCESSORY,rak,2026-07-28
+13,Spreader beam 15T,"JAFZA South, Jebel Ali",03/03/2026,ACCESSORY,dubai,2026-09-03
+14,Lifting clamp 2T,Mussafah Yard,20/06/2026,ACCESSORY,abu_dhabi,2026-12-20
+15,Pulley block 3T,"Al Quoz Workshop, Dubai",04-Aug-26,ACCESSORY,dubai,2027-02-04
+16,Snatch block 10T,"Quay 4, Abu Dhabi",30/04/2026,ACCESSORY,abu_dhabi,2026-10-30
+17,Pad eye welded,"JAFZA South, Jebel Ali",02/02/2026,PAD_EYE,dubai,2026-08-02
+18,Lifting lug 12T,Mussafah Yard,19/05/2026,PAD_EYE,abu_dhabi,2026-11-19
+19,Pad-eye (welded to deck),"Port Saqr, Ras Al Khaimah",30.06.26,PAD_EYE,rak,2026-12-30
+20,Man basket,Dubai Marina Tower Site,26/05/2026,PERSON_LIFTING,dubai,2026-11-26
+21,Man riding basket,Mussafah Yard,17/06/2026,PERSON_LIFTING,abu_dhabi,2026-12-17
+22,MEWP scissor lift,Dubai Investments Park,18 March 2026,PERSON_LIFTING,dubai,2026-09-18
+23,Construction hoist (passenger),"Khalifa Port Site, Abu Dhabi",09/07/2026,PERSON_LIFTING,abu_dhabi,2027-01-09
+24,Window cleaning cradle,"Head Office, Abu Dhabi",02/06/2026,PERSON_LIFTING,abu_dhabi,2026-12-02
+25,Cherry picker 12m,Al Hamra Quarry,01/08/2026,PERSON_LIFTING,rak,2027-02-01
+26,Mobile crane 50T,"JAFZA South, Jebel Ali",21/04/2026,VAR_RADIUS_CRANE,dubai,2027-04-21
+27,Tower crane,Dubai Marina Tower Site,12-Oct-26,VAR_RADIUS_CRANE,dubai,2027-10-12
+28,Crawler crane 100T,"Khalifa Port Site, Abu Dhabi",03/08/2026,VAR_RADIUS_CRANE,abu_dhabi,2027-08-03
+29,Electric hoist 5T,"Al Quoz Workshop, Dubai",2026.01.13,POWERED_APPLIANCE,dubai,2027-01-13
+30,Forklift 3T diesel,Mussafah Yard,30.06.26,POWERED_APPLIANCE,abu_dhabi,2027-06-30
+31,Winch 2T,Al Hamra Quarry,10/09/2026,POWERED_APPLIANCE,rak,2027-09-10
+32,Overhead gantry crane 20T,ICAD 3 Workshop,22/01/2026,POWERED_APPLIANCE,abu_dhabi,2027-01-22
+33,Electric chain hoist 1T,RAKEZ Al Ghail,03/02/2026,POWERED_APPLIANCE,rak,2027-02-03
+34,Telehandler 4T,Dubai Investments Park,14/09/2026,POWERED_APPLIANCE,dubai,2027-09-14
+35,Passenger lift (office block),"Head Office, Abu Dhabi",01/02/2026,REVIEW,abu_dhabi,
+36,Hoist 2T,Al Hamra Quarry,10/09/2026,REVIEW,rak,
+37,misc lifting gear,"Store, Dubai",passed,REVIEW,dubai,
+38,رافعة شوكية 7 طن,"Al Hamra Quarry, Ras Al Khaimah",05/07/2026,POWERED_APPLIANCE,rak,2027-07-05
+39,Chain blk 2T,"Al Quoz Workshop, Dubai",03/15/2026,MANUAL_APPLIANCE,dubai,2026-09-15
+40,Chain block 5T,"Al Hamra Quarry, Ras Al Khaimah",46064,MANUAL_APPLIANCE,rak,2027-02-11
+41,Tirfer 1.6T,Mussafah Yard,07/03/2026,MANUAL_APPLIANCE,abu_dhabi,2027-03-07
+42,Wire rope sling 4m,"Mussafah, Abu Dhabi",28/10/2026,ACCESSORY,abu_dhabi,2027-04-28
