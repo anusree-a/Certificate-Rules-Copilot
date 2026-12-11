@@ -8,6 +8,7 @@ TARGETS = {
     "swl": "Safe working load / capacity / WLL",
     "site": "Site / location / project",
     "emirate": "Emirate / region",
+    "category": "Equipment category / group from the research memo",
     "owner": "Owner / client company",
     "last_exam_date": "Date of the last examination (the date it was inspected)",
     "register_interval": "Inspection interval typed in the register (e.g. '6 months')",
@@ -19,6 +20,7 @@ TARGETS = {
 }
 LABELS = {"tag": "Asset / tag number", "description": "Equipment description", "serial_no": "Serial number",
           "swl": "Safe working load (SWL)", "site": "Site / location", "emirate": "Emirate", "owner": "Owner / client",
+          "category": "Equipment category from spreadsheet",
           "last_exam_date": "Last examination date", "register_interval": "Interval typed in spreadsheet",
           "register_next_due": "Next due date typed in spreadsheet", "cert_no": "Certificate number",
           "inspector": "Inspector", "result": "Result / status", "notes": "Notes / remarks"}
@@ -34,6 +36,7 @@ PATTERNS = [
     ("last_exam_date", r"inspected|exam|last insp|inspection date|date of insp|tested|^date$|تاريخ الفحص"),
     ("emirate", r"emirate|region|jurisdiction|الإمارة"),
     ("site", r"site|location|project|area|yard|الموقع"),
+    ("category", r"category|equipment group|equipment class|item class|classification"),
     ("owner", r"owner|client|company|contractor"),
     ("result", r"result|status|outcome|النتيجة"),
     ("notes", r"note|remark|comment|ملاحظات"),

@@ -1,133 +1,813 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KTrack - Certificate Rules Copilot</title>
-<style>
-:root{--bg:#f6f7f9;--card:#fff;--tx:#1b2430;--mut:#6b7686;--bd:#dde2ea;--pri:#1f5fbf;--new:#1a7f4b;--upd:#1f5fbf;--dup:#7a6f00;--err:#c0392b;--cf:#b45309}
-@media(prefers-color-scheme:dark){:root{--bg:#10151c;--card:#18202b;--tx:#e6ebf2;--mut:#93a0b3;--bd:#2a3545;--pri:#5b9bff;--new:#3ecf8e;--upd:#5b9bff;--dup:#d9c84a;--err:#ff7b6b;--cf:#f5a04a}}
-*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,Arial;background:var(--bg);color:var(--tx)}
-header{display:flex;gap:16px;align-items:center;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--bd);flex-wrap:wrap}
-h1{font-size:17px;margin:0}nav{display:flex;gap:6px;margin-left:auto}nav button{border:1px solid var(--bd);background:none;color:var(--tx);padding:6px 12px;border-radius:6px;cursor:pointer}
-nav button.on{background:var(--pri);color:#fff;border-color:var(--pri)}main{padding:18px 20px;max-width:1500px;margin:auto}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:14px}
-button.p{background:var(--pri);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:600}button.p:disabled{opacity:.5;cursor:default}
-button.s{background:none;border:1px solid var(--bd);color:var(--tx);padding:6px 10px;border-radius:6px;cursor:pointer}
-table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);vertical-align:top}th{font-size:12px;color:var(--mut);position:sticky;top:0;background:var(--card)}
-tr.row{cursor:pointer}tr.row:hover{background:rgba(120,140,170,.12)}tr.sel{background:rgba(31,95,191,.14)}
-.badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;color:#fff}
-.b-new{background:var(--new)}.b-update{background:var(--upd)}.b-duplicate{background:var(--dup)}.b-error{background:var(--err)}.b-rule_conflict{background:var(--cf)}
-.chip{padding:4px 10px;border-radius:99px;border:1px solid var(--bd);cursor:pointer;background:none;color:var(--tx);margin-right:6px}.chip.on{outline:2px solid var(--pri)}
-.mut{color:var(--mut)}.small{font-size:12px}.low{color:var(--cf);font-weight:600}.warn{color:var(--err)}
-#side{position:fixed;right:0;top:0;bottom:0;width:420px;max-width:100%;background:var(--card);border-left:1px solid var(--bd);padding:18px;overflow:auto;box-shadow:-6px 0 20px rgba(0,0,0,.15);display:none}
-#side h3{margin:0 0 8px}code{background:rgba(120,140,170,.18);padding:1px 5px;border-radius:4px}
-select,input[type=file],input[type=text],input[type=date],input[type=number],textarea{padding:6px;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:6px}
-input[type=text],input[type=date],input[type=number],textarea,select{width:100%}textarea{resize:vertical;min-height:54px}.tblwrap{overflow:auto;max-height:68vh}
-a{color:var(--pri)}.hide{display:none}.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;margin:8px 0}.kv div:nth-child(odd){color:var(--mut)}
-button.danger{background:var(--err);color:#fff;border:0;padding:6px 10px;border-radius:6px;cursor:pointer;font-weight:600}
-button.danger:disabled{opacity:.5;cursor:default}
-.actions-col{position:sticky;right:0;background:var(--card);z-index:2;text-align:center;min-width:86px;box-shadow:-8px 0 12px rgba(0,0,0,.08)}
-</style></head><body>
-<header><h1>KTrack · Certificate Rules Copilot</h1><span class="small mut" id="llm"></span>
-<nav><button data-v="upload" class="on">1 Upload</button><button data-v="mapping">2 Mapping</button><button data-v="review">3 Review</button><button data-v="records">4 Records</button><button data-v="rules">Rules</button></nav></header>
-<main>
-<section id="v-upload" class="card"><h2>Upload a client register</h2>
-<p class="mut">The LLM maps columns and classifies items. <b>Dates and intervals are calculated in code</b> from <code>rules.yaml</code>. Nothing is saved until you confirm on the Review screen.</p>
-<p><input type="file" id="file" accept=".xlsx,.xlsm"></p>
-<p><button class="p" id="go">Upload &amp; analyse</button> <button class="s" id="reset" title="Deletes all confirmed records and uploaded batches stored in this app">Clear all saved data</button> <span id="upmsg" class="mut"></span></p></section>
-<section id="v-mapping" class="hide"></section>
-<section id="v-review" class="hide"></section>
-<section id="v-records" class="hide"></section>
-<section id="v-rules" class="hide"></section>
-</main><aside id="side"></aside>
-<script>
-const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let META,BATCH,ROWS=[],FILTER='all',SEL=new Set(),CHANGED=new Set(),SAVED=new Set(),UP;
-const api=async(u,o)=>{const r=await fetch(u,o);if(!r.ok){let t=await r.text();try{t=JSON.parse(t).detail}catch{}throw new Error(t)}return r.json()};
-const post=(u,b)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
-function show(v){
- if(v==='mapping'){if(UP)renderMapping();else $('#v-mapping').innerHTML='<div class=card>Upload a workbook first to review its column mapping.</div>'}
- if(v==='review'){if(BATCH)renderReview();else $('#v-review').innerHTML='<div class=card>Upload and process a workbook first to review its records.</div>'}
- document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hide',s.id!=='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('#side').style.display='none';
- if(v==='records')loadRecords().catch(e=>$('#v-records').innerHTML=`<div class="card warn">${esc(e.message)}</div>`);
- if(v==='rules')loadRules().catch(e=>$('#v-rules').innerHTML=`<div class="card warn">${esc(e.message)}</div>`)}
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-async function init(){META=await api('/api/meta');const oldBatch=sessionStorage.getItem('activeBatch');if(oldBatch){try{await api(`/api/batches/${encodeURIComponent(oldBatch)}`,{method:'DELETE'});sessionStorage.removeItem('activeBatch')}catch(e){$('#upmsg').textContent=`Could not clear the previous review batch: ${e.message}`;throw e}}await checkLLM()}
-async function checkLLM(){const el=$('#llm');el.textContent='AI: checking...';
- try{const t=await api('/api/llm_test');el.innerHTML=t.ok?`<span style="color:var(--new)">● AI connected</span> (${esc(t.provider)} / ${esc(t.model)})`:`<span class=low>● AI off or failing</span> - ${esc(t.message)}`}catch(e){el.textContent='AI: status unknown'}}
-$('#reset').onclick=async()=>{if(!confirm('Delete ALL confirmed records and uploaded batches?'))return;await api('/api/reset',{method:'POST'});sessionStorage.removeItem('activeBatch');ROWS=[];$('#upmsg').textContent='All saved data cleared.'};
-const REQ=['description','serial_no','last_exam_date'];
-const missingReq=()=>UP.sheets.flatMap(sh=>REQ.filter(t=>!sh.mapping.some(m=>m.target===t)).map(t=>`${META.labels[t]} (sheet ${sh.sheet})`));
-async function runProcess(){const maps={};UP.sheets.forEach(s=>maps[s.sheet]=s.mapping);const r=await post(`/api/batches/${BATCH}/process`,{mappings:maps});ROWS=r.rows;SEL=new Set();CHANGED=new Set();FILTER='all';renderReview();show('review')}
-$('#go').onclick=async()=>{const f=$('#file').files[0];if(!f){$('#upmsg').textContent='Choose an Excel file first.';return}
- const fd=new FormData();fd.append('file',f);$('#upmsg').textContent='Reading file, mapping columns and classifying...';$('#go').disabled=true;
- try{UP=await api('/api/upload',{method:'POST',body:fd});BATCH=UP.batch_id;sessionStorage.setItem('activeBatch',BATCH);const miss=missingReq();
-  if(miss.length){renderMapping(miss);show('mapping')}else{await runProcess()}$('#upmsg').textContent=''}
- catch(e){$('#upmsg').innerHTML='<span class=warn>'+esc(e.message)+'</span>'}$('#go').disabled=false;checkLLM()};
-const confTxt=c=>c>=.85?'High':c>=.7?'Medium':'Low';
-function renderMapping(miss){const L=META.labels;
- let h=`<div class=card><h2>Column mapping · ${esc(UP.filename)}</h2>${miss&&miss.length?`<p class=warn><b>Could not find:</b> ${miss.map(esc).join(', ')}. Pick the right column below, then click Apply.</p>`:'<p class=mut>Mapped automatically. Change anything that looks wrong, then click Apply to recalculate.</p>'}
- <p class="small mut"><b>Confidence</b> = how sure the system is that this spreadsheet column means that field (High ≥85%, Medium 70-84%, <span class=low>Low &lt;70%</span> - check these first). It is not about the data being correct.</p></div>`;
- UP.sheets.forEach((s,si)=>{h+=`<div class=card><b>Sheet: ${esc(s.sheet)}</b> <span class="mut small">${s.n_rows} rows</span><table><tr><th>Column in your spreadsheet</th><th>Example values</th><th>Meaning in KTrack</th><th>Confidence</th><th>Found by</th></tr>`;
-  s.mapping.forEach((m,mi)=>{const ex=s.sample.map(r=>r[m.source]).filter(x=>x!=null&&x!=='').slice(0,3).map(esc).join(' · ');const low=m.target&&m.confidence<0.7;
-   h+=`<tr><td>${esc(m.source)}</td><td class=small>${ex}</td><td><select data-s="${si}" data-m="${mi}"><option value="">(ignore this column)</option>${Object.keys(L).map(t=>`<option value="${t}" ${m.target===t?'selected':''}>${esc(L[t])}</option>`).join('')}</select></td><td class="${low?'low':''}">${m.target?confTxt(m.confidence)+' '+Math.round(m.confidence*100)+'%':'-'}</td><td class="small mut">${m.method==='llm'?'AI':m.method==='user'?'you':m.method==='content'?'cell values':'keyword rules'}</td></tr>`});
-  h+='</table></div>'});
- h+='<button class=p id=proc>Apply &amp; recalculate</button> <span id=pmsg class=mut></span>';$('#v-mapping').innerHTML=h;
- document.querySelectorAll('#v-mapping select').forEach(el=>el.onchange=()=>{const m=UP.sheets[el.dataset.s].mapping[el.dataset.m];m.target=el.value||null;m.confidence=1;m.method='user'});
- $('#proc').onclick=async()=>{const m=missingReq();if(m.length){$('#pmsg').innerHTML='<span class=warn>Still missing: '+m.map(esc).join(', ')+'</span>';return}
-  $('#pmsg').textContent='Classifying...';$('#proc').disabled=true;try{await runProcess()}catch(e){$('#pmsg').innerHTML='<span class=warn>'+esc(e.message)+'</span>';$('#proc').disabled=false}}}
-const ST=['new','update','duplicate','error','rule_conflict'];const lbl=s=>s.replace('_',' ');
-function renderReview(){const cnt={};ROWS.forEach(r=>cnt[r.status]=(cnt[r.status]||0)+1);
- const vis=ROWS.filter(r=>FILTER==='all'||r.status===FILTER);
- const allm=UP?UP.sheets.flatMap(x=>x.mapping):[];const nm=allm.filter(m=>m.target).length;const ai=allm.filter(m=>m.target&&m.method==='llm').length;
- const dueRaw=r=>{if(r.register_next_due_raw)return r.register_next_due_raw;const sh=UP&&UP.sheets.find(x=>x.sheet===r.sheet);const m=sh&&sh.mapping.find(x=>x.target==='register_next_due');return m&&r.raw?r.raw[m.source]:''};
- const dateValue=v=>{const m=String(v??'').trim().match(/^(\d{4}-\d{2}-\d{2})/);return m?m[1]:''};
- let h=`<div class=card><h2>Review · nothing is saved yet</h2><p class="small mut">${UP?esc(UP.filename)+': ':''}${nm} of ${allm.length} columns mapped automatically (${ai?ai+' by AI, ':''}${nm-ai} by keyword rules / cell values). <a href="#" id="editmap">View / edit mapping</a></p><p class="small mut">Reviewer changes applied to ${CHANGED.size} row(s).</p><div>`+`<button class="chip ${FILTER==='all'?'on':''}" data-f=all>All ${ROWS.length}</button>`+ST.map(s=>`<button class="chip ${FILTER===s?'on':''}" data-f=${s}><span class="badge b-${s}">${lbl(s)}</span> ${cnt[s]||0}</button>`).join('')+`</div>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Certificate Rules Copilot</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --card: #fff;
+        --tx: #1b2430;
+        --mut: #6b7686;
+        --bd: #dde2ea;
+        --pri: #1f5fbf;
+        --new: #1a7f4b;
+        --upd: #1f5fbf;
+        --dup: #7a6f00;
+        --err: #c0392b;
+        --cf: #b45309;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #10151c;
+          --card: #18202b;
+          --tx: #e6ebf2;
+          --mut: #93a0b3;
+          --bd: #2a3545;
+          --pri: #5b9bff;
+          --new: #3ecf8e;
+          --upd: #5b9bff;
+          --dup: #d9c84a;
+          --err: #ff7b6b;
+          --cf: #f5a04a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.45 system-ui,
+          Segoe UI,
+          Arial;
+        background: var(--bg);
+        color: var(--tx);
+      }
+      header {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        padding: 12px 20px;
+        background: var(--card);
+        border-bottom: 1px solid var(--bd);
+        flex-wrap: wrap;
+      }
+      h1 {
+        font-size: 17px;
+        margin: 0;
+      }
+      nav {
+        display: flex;
+        gap: 6px;
+        margin-left: auto;
+      }
+      nav button {
+        border: 1px solid var(--bd);
+        background: none;
+        color: var(--tx);
+        padding: 6px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      nav button.on {
+        background: var(--pri);
+        color: #fff;
+        border-color: var(--pri);
+      }
+      main {
+        padding: 18px 20px;
+        max-width: 1500px;
+        margin: auto;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--bd);
+        border-radius: 10px;
+        padding: 16px;
+        margin-bottom: 14px;
+      }
+      button.p {
+        background: var(--pri);
+        color: #fff;
+        border: 0;
+        padding: 8px 14px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button.p:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button.s {
+        background: none;
+        border: 1px solid var(--bd);
+        color: var(--tx);
+        padding: 6px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--bd);
+        vertical-align: top;
+      }
+      th {
+        font-size: 12px;
+        color: var(--mut);
+        position: sticky;
+        top: 0;
+        background: var(--card);
+      }
+      tr.row {
+        cursor: pointer;
+      }
+      tr.row:hover {
+        background: rgba(120, 140, 170, 0.12);
+      }
+      tr.sel {
+        background: rgba(31, 95, 191, 0.14);
+      }
+      .badge {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 99px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #fff;
+      }
+      .b-new {
+        background: var(--new);
+      }
+      .b-update {
+        background: var(--upd);
+      }
+      .b-duplicate {
+        background: var(--dup);
+      }
+      .b-error {
+        background: var(--err);
+      }
+      .b-rule_conflict {
+        background: var(--cf);
+      }
+      .chip {
+        padding: 4px 10px;
+        border-radius: 99px;
+        border: 1px solid var(--bd);
+        cursor: pointer;
+        background: none;
+        color: var(--tx);
+        margin-right: 6px;
+      }
+      .chip.on {
+        outline: 2px solid var(--pri);
+      }
+      .mut {
+        color: var(--mut);
+      }
+      .small {
+        font-size: 12px;
+      }
+      .low {
+        color: var(--cf);
+        font-weight: 600;
+      }
+      .warn {
+        color: var(--err);
+      }
+      #side {
+        position: fixed;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        width: 420px;
+        max-width: 100%;
+        background: var(--card);
+        border-left: 1px solid var(--bd);
+        padding: 18px;
+        overflow: auto;
+        box-shadow: -6px 0 20px rgba(0, 0, 0, 0.15);
+        display: none;
+      }
+      #side h3 {
+        margin: 0 0 8px;
+      }
+      code {
+        background: rgba(120, 140, 170, 0.18);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+      select,
+      input[type="file"],
+      input[type="text"],
+      input[type="date"],
+      input[type="number"],
+      textarea {
+        padding: 6px;
+        background: var(--card);
+        color: var(--tx);
+        border: 1px solid var(--bd);
+        border-radius: 6px;
+      }
+      input[type="text"],
+      input[type="date"],
+      input[type="number"],
+      textarea,
+      select {
+        width: 100%;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 54px;
+      }
+      .tblwrap {
+        overflow: auto;
+        max-height: 68vh;
+      }
+      a {
+        color: var(--pri);
+      }
+      .hide {
+        display: none;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: 130px 1fr;
+        gap: 4px 10px;
+        margin: 8px 0;
+      }
+      .kv div:nth-child(odd) {
+        color: var(--mut);
+      }
+      button.danger {
+        background: var(--err);
+        color: #fff;
+        border: 0;
+        padding: 6px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button.danger:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .actions-col {
+        position: sticky;
+        right: 0;
+        background: var(--card);
+        z-index: 2;
+        text-align: center;
+        min-width: 86px;
+        box-shadow: -8px 0 12px rgba(0, 0, 0, 0.08);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Certificate Rules Copilot</h1>
+      <span class="small mut" id="llm"></span>
+      <nav>
+        <button data-v="upload" class="on">Upload</button
+        ><button data-v="mapping">Mapping</button
+        ><button data-v="review">Review</button
+        ><button data-v="records">Records</button
+        ><button data-v="rules">Rules</button>
+      </nav>
+    </header>
+    <main>
+      <section id="v-upload" class="card">
+        <h2>Upload a client register</h2>
+        <p class="mut">
+          The AI matches spreadsheet columns to fields in this app and
+          classifies equipment. The app calculates dates and inspection
+          intervals. Nothing is saved until you
+          confirm records on the Review page.
+        </p>
+        <p><input type="file" id="file" accept=".xlsx,.xlsm" /></p>
+        <p>
+          <button class="p" id="go">Upload &amp; analyse</button>
+          <button
+            class="s"
+            id="reset"
+            title="Deletes all confirmed records and uploaded batches stored in this app"
+          >
+            Clear all saved data
+          </button>
+          <span id="upmsg" class="mut"></span>
+        </p>
+      </section>
+      <section id="v-mapping" class="hide"></section>
+      <section id="v-review" class="hide"></section>
+      <section id="v-records" class="hide"></section>
+      <section id="v-rules" class="hide"></section>
+    </main>
+    <aside id="side"></aside>
+    <script>
+      const $ = (s) => document.querySelector(s),
+        esc = (s) =>
+          String(s ?? "").replace(
+            /[&<>"]/g,
+            (c) =>
+              ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+          );
+      const displayDate = (value) => {
+        const text = String(value ?? "").trim();
+        const match = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/);
+        if (match) return `${match[3]}-${match[2]}-${match[1]}`;
+        return /^\d{2}-\d{2}-\d{4}$/.test(text) ? text : "";
+      };
+      const isValidDmyDate = (value) => {
+        const match = String(value ?? "").trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        if (!match) return false;
+        const day = Number(match[1]);
+        const month = Number(match[2]);
+        const year = Number(match[3]);
+        const date = new Date(0);
+        date.setUTCFullYear(year, month - 1, day);
+        return date.getUTCDate() === day && date.getUTCMonth() === month - 1 && date.getUTCFullYear() === year;
+      };
+      const dateNotice = (notice) =>
+        notice && notice.includes("is invalid or unreadable")
+          ? `<div class="small warn">${esc(notice)}</div>`
+          : "";
+      const ruleInterval = (r) =>
+        r.interval_months ? `${r.interval_months} months` : "No rule applied";
+      const ruleInfo = (r) => {
+        if (!r.rule_id)
+          return '<span class="small mut">No rule applied; review the item classification and location.</span>';
+        const sources = r.rule_sources?.length
+          ? r.rule_sources
+          : r.rule_source
+            ? [
+                {
+                  tag: "",
+                  source: r.rule_source,
+                  links: r.rule_url
+                    ? [{ label: "Source link", url: r.rule_url }]
+                    : [],
+                },
+              ]
+            : [];
+        return `<strong>${esc(r.rule_id)}</strong>${sources
+          .map(
+            (source) =>
+              `<div class="small">${source.tag ? `<b>${esc(source.tag)}</b> · ` : ""}${esc(source.source)}${(source.links || [])
+                .map(
+                  (link) =>
+                    ` <a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.label)}</a>`,
+                )
+                .join("")}</div>`,
+          )
+          .join("")}`;
+      };
+      let META,
+        BATCH,
+        ROWS = [],
+        FILTER = "all",
+        SEL = new Set(),
+        SAVED = new Set(),
+        UP;
+      const api = async (u, o) => {
+        const r = await fetch(u, o);
+        if (!r.ok) {
+          let t = await r.text();
+          try {
+            t = JSON.parse(t).detail;
+          } catch {}
+          throw new Error(t);
+        }
+        return r.json();
+      };
+      const post = (u, b) =>
+        api(u, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(b),
+        });
+      function show(v) {
+        if (v === "mapping") {
+          if (UP) renderMapping();
+          else
+            $("#v-mapping").innerHTML =
+              "<div class=card>Upload a spreadsheet first to review its column mapping.</div>";
+        }
+        if (v === "review") {
+          if (BATCH) renderReview();
+          else
+            $("#v-review").innerHTML =
+              "<div class=card>Upload and process a spreadsheet first. Then you can review its records here.</div>";
+        }
+        document
+          .querySelectorAll("main>section")
+          .forEach((s) => s.classList.toggle("hide", s.id !== "v-" + v));
+        document
+          .querySelectorAll("nav button")
+          .forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+        $("#side").style.display = "none";
+        if (v === "records")
+          loadRecords().catch(
+            (e) =>
+              ($("#v-records").innerHTML =
+                `<div class="card warn">${esc(e.message)}</div>`),
+          );
+        if (v === "rules")
+          loadRules().catch(
+            (e) =>
+              ($("#v-rules").innerHTML =
+                `<div class="card warn">${esc(e.message)}</div>`),
+          );
+      }
+      document
+        .querySelectorAll("nav button")
+        .forEach((b) => (b.onclick = () => show(b.dataset.v)));
+      async function init() {
+        META = await api("/api/meta");
+        const oldBatch = sessionStorage.getItem("activeBatch");
+        if (oldBatch) {
+          try {
+            await api(`/api/batches/${encodeURIComponent(oldBatch)}`, {
+              method: "DELETE",
+            });
+            sessionStorage.removeItem("activeBatch");
+          } catch (e) {
+            $("#upmsg").textContent =
+              `Could not clear the previous review batch: ${e.message}`;
+            throw e;
+          }
+        }
+        await checkLLM();
+      }
+      async function checkLLM() {
+        const el = $("#llm");
+        el.textContent = "AI: checking...";
+        try {
+          const t = await api("/api/llm_test");
+          el.innerHTML = t.ok
+            ? `<span style="color:var(--new)">● AI connected</span> (${esc(t.provider)} / ${esc(t.model)})`
+            : `<span class=low>● AI off or failing</span> - ${esc(t.message)}`;
+        } catch (e) {
+          el.textContent = "AI: status unknown";
+        }
+      }
+      $("#reset").onclick = async () => {
+        if (!confirm("Delete ALL confirmed records and uploaded batches?"))
+          return;
+        await api("/api/reset", { method: "POST" });
+        sessionStorage.removeItem("activeBatch");
+        ROWS = [];
+        $("#upmsg").textContent = "All saved data cleared.";
+      };
+      const REQ = ["description", "serial_no", "last_exam_date"];
+      const missingReq = () =>
+        UP.sheets.flatMap((sh) =>
+          REQ.filter((t) => !sh.mapping.some((m) => m.target === t)).map(
+            (t) => `${META.labels[t]} (sheet ${sh.sheet})`,
+          ),
+        );
+      async function runProcess() {
+        const maps = {};
+        UP.sheets.forEach((s) => (maps[s.sheet] = s.mapping));
+        const r = await post(`/api/batches/${BATCH}/process`, {
+          mappings: maps,
+        });
+        ROWS = r.rows;
+        SEL = new Set();
+        SAVED = new Set();
+        FILTER = "all";
+        renderReview();
+        show("review");
+      }
+      $("#go").onclick = async () => {
+        const f = $("#file").files[0];
+        if (!f) {
+          $("#upmsg").textContent = "Choose an Excel file first.";
+          return;
+        }
+        const fd = new FormData();
+        fd.append("file", f);
+        $("#upmsg").textContent =
+          "Reading file, mapping columns and classifying...";
+        $("#go").disabled = true;
+        try {
+          UP = await api("/api/upload", { method: "POST", body: fd });
+          BATCH = UP.batch_id;
+          sessionStorage.setItem("activeBatch", BATCH);
+          const miss = missingReq();
+          if (miss.length) {
+            renderMapping(miss);
+            show("mapping");
+          } else {
+            await runProcess();
+          }
+          $("#upmsg").textContent = "";
+        } catch (e) {
+          $("#upmsg").innerHTML =
+            "<span class=warn>" + esc(e.message) + "</span>";
+        }
+        $("#go").disabled = false;
+        checkLLM();
+      };
+      const confTxt = (c) => (c >= 0.85 ? "High" : c >= 0.7 ? "Medium" : "Low");
+      function renderMapping(miss) {
+        const L = META.labels;
+        let h = `<div class=card><h2>Column mapping · ${esc(UP.filename)}</h2>${miss && miss.length ? `<p class=warn><b>We couldn't identify these required fields:</b> ${miss.map(esc).join(", ")}. Select the correct spreadsheet column for each one, then select Apply &amp; recalculate.</p>` : "<p class=mut>We matched your spreadsheet columns automatically. Check the matches below, change any that are wrong, then select Apply &amp; recalculate.</p>"}
+ <p class="small mut"><b>Confidence</b> shows how sure the system is that a spreadsheet column matches a field: High (85% or more), Medium (70-84%), or <span class=low>Low (below 70%)</span>. Check Low matches first. Confidence does not show whether the spreadsheet data is correct.</p>
+ <p class="small mut"></p>
+ <p class="small mut"></p></div>`;
+        UP.sheets.forEach((s, si) => {
+          h += `<div class=card><b>Sheet: ${esc(s.sheet)}</b> <span class="mut small">${s.n_rows} rows</span><table><tr><th>Column in your spreadsheet</th><th>Example values</th><th>Meaning in KTrack</th><th>Confidence</th><th>Found by</th></tr>`;
+          s.mapping.forEach((m, mi) => {
+            const isDateField = ["last_exam_date", "register_next_due"].includes(m.target);
+            const ex = s.sample
+              .map((r) => r[m.source])
+              .filter((x) => x != null && x !== "")
+              .slice(0, 3)
+              .map((x) => (isDateField ? displayDate(x) || "Other date format" : x))
+              .map(esc)
+              .join(" · ");
+            const low = m.target && m.confidence < 0.7;
+            h += `<tr><td>${esc(m.source)}</td><td class=small>${ex}</td><td><select data-s="${si}" data-m="${mi}"><option value="">(ignore this column)</option>${Object.keys(
+              L,
+            )
+              .map(
+                (t) =>
+                  `<option value="${t}" ${m.target === t ? "selected" : ""}>${esc(L[t])}</option>`,
+              )
+              .join(
+                "",
+              )}</select></td><td class="${low ? "low" : ""}">${m.target ? confTxt(m.confidence) + " " + Math.round(m.confidence * 100) + "%" : "-"}</td><td class="small mut">${m.method === "llm" ? "AI" : m.method === "user" ? "you" : m.method === "content" ? "cell values" : "keyword rules"}</td></tr>`;
+          });
+          h += "</table></div>";
+        });
+        h +=
+          "<button class=p id=proc>Apply &amp; recalculate</button> <span id=pmsg class=mut></span>";
+        $("#v-mapping").innerHTML = h;
+        document.querySelectorAll("#v-mapping select").forEach(
+          (el) =>
+            (el.onchange = () => {
+              const m = UP.sheets[el.dataset.s].mapping[el.dataset.m];
+              m.target = el.value || null;
+              m.confidence = 1;
+              m.method = "user";
+              renderMapping(miss);
+            }),
+        );
+        $("#proc").onclick = async () => {
+          const m = missingReq();
+          if (m.length) {
+            $("#pmsg").innerHTML =
+              "<span class=warn>Still missing: " +
+              m.map(esc).join(", ") +
+              "</span>";
+            return;
+          }
+          $("#pmsg").textContent = "Classifying...";
+          $("#proc").disabled = true;
+          try {
+            await runProcess();
+          } catch (e) {
+            $("#pmsg").innerHTML =
+              "<span class=warn>" + esc(e.message) + "</span>";
+            $("#proc").disabled = false;
+          }
+        };
+      }
+      const ST = ["new", "update", "duplicate", "error", "rule_conflict"];
+      const lbl = (s) => s.replace("_", " ");
+      const canConfirm = (r) =>
+        ["new", "update", "rule_conflict"].includes(r.status);
+      function renderReview() {
+        const cnt = {};
+        ROWS.forEach((r) => (cnt[r.status] = (cnt[r.status] || 0) + 1));
+        const confirmedCount = new Set(
+          ROWS.filter((r) => r.confirmed_record_id).map((r) => r.confirmed_record_id),
+        ).size;
+        const vis = ROWS.filter((r) => FILTER === "all" || r.status === FILTER);
+        const allm = UP ? UP.sheets.flatMap((x) => x.mapping) : [];
+        const nm = allm.filter((m) => m.target).length;
+        const dueRaw = (r) => {
+          if (r.register_next_due_raw) return r.register_next_due_raw;
+          const sh = UP && UP.sheets.find((x) => x.sheet === r.sheet);
+          const m =
+            sh && sh.mapping.find((x) => x.target === "register_next_due");
+          return m && r.raw ? r.raw[m.source] : "";
+        };
+        let h =
+          `<div class=card><h2>Review records before saving</h2><p class="small mut">${UP ? esc(UP.filename) + ": " : ""}${nm} of ${allm.length} spreadsheet columns were matched automatically. You can change the spreadsheet column mapping if needed: <a href="#" id="editmap">View or edit mapping</a>.</p><p class="small mut">The rule interval and next exam date are calculated automatically. Compare them with the spreadsheet values and review any differences before confirming.</p><p class="small mut">Nothing is saved until you confirm the selected records.</p><p class="small mut">${confirmedCount} record${confirmedCount === 1 ? "" : "s"} saved and confirmed.</p><div>` +
+          `<button class="chip ${FILTER === "all" ? "on" : ""}" data-f=all>All ${ROWS.length}</button>` +
+          ST.map(
+            (s) =>
+              `<button class="chip ${FILTER === s ? "on" : ""}" data-f=${s}><span class="badge b-${s}">${lbl(s)}</span> ${cnt[s] || 0}</button>`,
+          ).join("") +
+          `</div>
  <p><button class=p id=cs>Confirm selected (${SEL.size})</button> <button class=s id=ca>Select all confirmable rows</button> <span id=cmsg class=mut></span></p>
- <div class=tblwrap><table><tr><th></th><th>Row</th><th>Tag</th><th>Item</th><th>Serial</th><th>Capacity</th><th>Site</th><th>Inspected On</th><th>Due in spreadsheet</th><th>Interval</th><th>Cert No.</th><th>Next exam date</th><th>Status</th></tr>`;
- vis.forEach(r=>{const ok=['new','update','rule_conflict'].includes(r.status);
-  h+=`<tr class="row ${SEL.has(r.id)?'sel':''}" data-id=${r.id}><td>${ok?`<input type=checkbox data-c=${r.id} ${SEL.has(r.id)?'checked':''}>`:''}</td><td class="mut small">${esc(r.sheet.slice(0,6))}#${r.row_no}</td><td>${esc(r.tag||'-')}</td><td>${esc(r.description||'-')}</td><td>${esc(r.serial_no||'-')}</td>
-  <td>${esc(r.swl_raw||'-')}</td><td>${esc(r.site||'-')}</td><td>${esc(r.last_exam_date||'-')}</td><td class=mut>${esc(r.register_next_due||dueRaw(r)||'-')}</td>
-  <td>${esc(r.register_interval_raw||r.register_interval||'-')}</td><td>${esc(r.cert_no||'-')}</td><td><b>${esc(r.next_due||'-')}</b></td><td><span class="badge b-${r.status}">${lbl(r.status)}</span></td></tr>`});
- h+='</table></div></div>';$('#v-review').innerHTML=h;
- const em=$('#editmap');if(em)em.onclick=e=>{e.preventDefault();renderMapping();show('mapping')};
- document.querySelectorAll('#v-review [data-f]').forEach(b=>b.onclick=()=>{FILTER=b.dataset.f;renderReview()});
- document.querySelectorAll('#v-review tr.row').forEach(tr=>tr.onclick=e=>{if(e.target.dataset.c){const id=+e.target.dataset.c;e.target.checked?SEL.add(id):SEL.delete(id);$('#cs').textContent=`Confirm selected (${SEL.size})`;tr.classList.toggle('sel',e.target.checked);return}openSide(+tr.dataset.id)});
- $('#ca').onclick=()=>{ROWS.filter(r=>['new','update','rule_conflict'].includes(r.status)).forEach(r=>SEL.add(r.id));renderReview()};
- $('#cs').onclick=async()=>{if(!SEL.size)return;const r=await post(`/api/batches/${BATCH}/confirm`,{row_ids:[...SEL]});ROWS=r.rows;SEL=new Set();renderReview();$('#cmsg').textContent=`Saved ${r.saved} record(s). ${r.skipped} skipped.`}}
-function openSide(id){const r=ROWS.find(x=>x.id===id);const s=$('#side');
- const initialNextExamDate=r.next_due_override||r.next_due||'';
- const dueRaw=r.register_next_due_raw||(()=>{const sh=UP&&UP.sheets.find(x=>x.sheet===r.sheet);const m=sh&&sh.mapping.find(x=>x.target==='register_next_due');return m&&r.raw?r.raw[m.source]:''})();
- const dateValue=v=>{const m=String(v??'').trim().match(/^(\d{4}-\d{2}-\d{2})/);return m?m[1]:''};
- const input=(id,value,type='text')=>`<input id="${id}" type="${type}" value="${esc(value??'')}">`;
- s.innerHTML=`<button class=s onclick="this.parentNode.style.display='none'" style="float:right">close</button><h3>${esc(r.description||'Review record')}</h3><span class="badge b-${r.status}">${lbl(r.status)}</span>
- ${r.errors.length?`<p class=warn><b>Errors</b><br>${r.errors.map(esc).join('<br>')}</p>`:''}${r.conflicts.length?`<p style="color:var(--cf)"><b>Rule conflicts</b><br>${r.conflicts.map(esc).join('<br>')}</p>`:''}
- ${r.messages.length?`<p class="small mut">${r.messages.map(esc).join('<br>')}</p>`:''}
- <div class=kv><div>Tag</div><div>${input('otag',r.tag)}</div>
- <div>Item</div><div>${input('odesc',r.description)}</div><div>Serial</div><div>${input('oserial',r.serial_no)}</div>
- <div>Category</div><div><select id=ocat>${Object.entries(META.categories).map(([k,v])=>`<option value="${esc(k)}" ${k===r.category?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
+ <div class=tblwrap><table><tr><th></th><th>Row</th><th>Tag</th><th>Item</th><th>Serial</th><th>Capacity</th><th>Site</th><th>Inspected On</th><th>Due in spreadsheet</th><th>Rule interval</th><th>Cert No.</th><th>Next exam date</th><th>Applied rule and source</th><th>Status</th></tr>`;
+        vis.forEach((r) => {
+          const ok = canConfirm(r);
+          h += `<tr class="row ${SEL.has(r.id) ? "sel" : ""}" data-id=${r.id}><td>${ok ? `<input type=checkbox data-c=${r.id} ${SEL.has(r.id) ? "checked" : ""}>` : ""}</td><td class="mut small">${esc(r.sheet.slice(0, 6))}#${r.row_no}</td><td>${esc(r.tag || "-")}</td><td>${esc(r.description || "-")}</td><td>${esc(r.serial_no || "-")}</td>
+  <td>${esc(r.swl_raw || "-")}</td><td>${esc(r.site || "-")}</td><td>${esc(displayDate(r.last_exam_date) || "-")}${dateNotice(r.last_exam_date_format_notice)}</td><td class=mut>${esc(displayDate(r.register_next_due || dueRaw(r)) || "-")}${dateNotice(r.register_next_due_format_notice)}</td>
+  <td>${esc(ruleInterval(r))}</td><td>${esc(r.cert_no || "-")}</td><td><b>${esc(displayDate(r.next_due) || "-")}</b></td><td>${ruleInfo(r)}</td><td><span class="badge b-${r.status}">${lbl(r.status)}</span>${r.category_mismatch ? `<div class="small low">${esc(r.category_mismatch)}</div>` : ""}${r.duplicate_reason ? `<div class="small mut">${esc(r.duplicate_reason)}</div>` : ""}${r.conflicts.map((conflict) => `<div class="small low">${esc(conflict)}</div>`).join("")}</td></tr>`;
+        });
+        h += "</table></div></div>";
+        $("#v-review").innerHTML = h;
+        const em = $("#editmap");
+        if (em)
+          em.onclick = (e) => {
+            e.preventDefault();
+            renderMapping();
+            show("mapping");
+          };
+        document.querySelectorAll("#v-review [data-f]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              FILTER = b.dataset.f;
+              renderReview();
+            }),
+        );
+        document.querySelectorAll("#v-review tr.row").forEach(
+          (tr) =>
+            (tr.onclick = (e) => {
+              if (e.target.dataset.c) {
+                const id = +e.target.dataset.c;
+                e.target.checked ? SEL.add(id) : SEL.delete(id);
+                $("#cs").textContent = `Confirm selected (${SEL.size})`;
+                tr.classList.toggle("sel", e.target.checked);
+                return;
+              }
+              openSide(+tr.dataset.id);
+            }),
+        );
+        $("#ca").onclick = () => {
+          ROWS.filter(canConfirm).forEach((r) => SEL.add(r.id));
+          renderReview();
+        };
+        $("#cs").onclick = async () => {
+          if (!SEL.size) return;
+          const r = await post(`/api/batches/${BATCH}/confirm`, {
+            row_ids: [...SEL],
+          });
+          ROWS = r.rows;
+          SEL = new Set();
+          renderReview();
+          $("#cmsg").textContent = r.skipped
+            ? `${r.skipped} row${r.skipped === 1 ? "" : "s"} could not be confirmed.`
+            : "";
+        };
+      }
+      function openSide(id) {
+        const r = ROWS.find((x) => x.id === id);
+        const s = $("#side");
+        const initialNextExamDate = displayDate(
+          r.next_due_override || r.next_due || "",
+        );
+        const dueRaw =
+          r.register_next_due_raw ||
+          (() => {
+            const sh = UP && UP.sheets.find((x) => x.sheet === r.sheet);
+            const m =
+              sh && sh.mapping.find((x) => x.target === "register_next_due");
+            return m && r.raw ? r.raw[m.source] : "";
+          })();
+        const input = (id, value, type = "text") =>
+          `<input id="${id}" type="${type}" value="${esc(value ?? "")}">`;
+        const dateInput = (id, value) =>
+          `<input id="${id}" type="text" inputmode="numeric" placeholder="DD-MM-YYYY" value="${esc(displayDate(value))}">`;
+        s.innerHTML = `<button class=s onclick="this.parentNode.style.display='none'" style="float:right">close</button><h3>${esc(r.description || "Review record")}</h3><span class="badge b-${r.status}">${lbl(r.status)}</span>
+ ${r.category_mismatch ? `<p class=warn><b>Category check</b><br>${esc(r.category_mismatch)}</p>` : ""}${r.errors.length ? `<p class=warn><b>Errors</b><br>${r.errors.map(esc).join("<br>")}</p>` : ""}${r.conflicts.length ? `<p style="color:var(--cf)"><b>Rule conflicts</b><br>${r.conflicts.map(esc).join("<br>")}</p>` : ""}
+ ${r.duplicate_reason ? `<p class="small mut">${esc(r.duplicate_reason)}</p>` : ""}
+ ${r.messages.length ? `<p class="small mut">${r.messages.map(esc).join("<br>")}</p>` : ""}
+ <div class=kv><div>Applied rule</div><div>${ruleInfo(r)}</div>
+ <div>Tag</div><div>${input("otag", r.tag)}</div>
+ <div>Item</div><div>${input("odesc", r.description)}</div><div>Serial</div><div>${input("oserial", r.serial_no)}</div>
+ <div>Category (research memo)</div><div><select id=ocat>${Object.entries(META.categories)
+   .map(
+     ([k, v]) =>
+       `<option value="${esc(k)}" ${k === r.category ? "selected" : ""}>${esc(k)} — ${esc(v)}</option>`,
+   )
+   .join("")}</select></div>
  <div>Why</div><div>${esc(r.category_reason)} <span class="small mut">(${esc(r.category_method)})</span></div>
- <div>Jurisdiction</div><div><select id=ojur><option value="">Choose jurisdiction</option>${Object.entries(META.jurisdictions).map(([k,v])=>`<option value="${esc(k)}" ${k===r.jurisdiction?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
- <div>Capacity</div><div>${input('oswl',r.swl_raw)}</div><div>Site</div><div>${input('osite',r.site)}</div>
- <div>Inspected On</div><div>${input('olast',dateValue(r.last_exam_date||r.last_exam_raw),'date')}</div>
- <div>Interval</div><div>${input('ointerval',r.register_interval_raw??r.register_interval)}</div>
- <div>Cert No.</div><div>${input('ocert',r.cert_no)}</div>
- <div>Due in spreadsheet</div><div>${esc(r.register_next_due||dueRaw||'-')}</div>
- <div>Next exam date</div><div>${input('onext',r.next_due_override||r.next_due,'date')}</div></div>
- <p id=oerr class="small warn"></p><button class=p id=osave ${SAVED.has(id)?'disabled':''}>Save changes</button>`;s.style.display='block';
- $('#osave').onclick=async()=>{const button=$('#osave');button.disabled=true;$('#oerr').textContent='';
-  try{const updates={serial_no:$('#oserial').value,description:$('#odesc').value,tag:$('#otag').value,
-   swl_raw:$('#oswl').value,site:$('#osite').value,cert_no:$('#ocert').value,last_exam_date:$('#olast').value,register_interval:$('#ointerval').value,
-   category:$('#ocat').value,jurisdiction:$('#ojur').value||null};
-   if($('#onext').value!==initialNextExamDate)updates.next_exam_date=$('#onext').value;
-   const rr=await post(`/api/batches/${BATCH}/rows/${id}/override`,updates);
-   if(rr.changed)CHANGED.add(id);SAVED.add(id);ROWS=rr.rows;renderReview();openSide(id);$('#oerr').className='small mut';$('#oerr').textContent='Changes saved.'}
-  catch(e){$('#oerr').textContent=e.message;button.disabled=false}}}
-async function loadRecords(){const r=await api('/api/records');
- $('#v-records').innerHTML=`<div class=card><h2>Confirmed records (${r.length}) <a class="small" href="/api/records.csv" download="ktrack-records.csv">export CSV</a></h2><p id=recordmsg class="small warn"></p><div class=tblwrap><table><tr><th>Tag</th><th>Item</th><th>Serial</th><th>Capacity</th><th>Site</th><th>Inspected On</th><th>Interval</th><th>Cert No.</th><th>Next Exam Date</th><th class="actions-col">Actions</th></tr>`+
- r.map(x=>`<tr><td>${esc(x.tag)}</td><td>${esc(x.description)}</td><td>${esc(x.serial_no)}</td><td>${esc(x.swl_raw)}</td><td>${esc(x.site)}</td><td>${esc(x.last_exam_date)}</td><td>${esc(x.register_interval_raw||x.register_interval)}</td><td>${esc(x.cert_no)}</td><td><b>${esc(x.next_due)}</b></td><td class=actions-col><button class=danger data-delete="${x.id}">Delete</button></td></tr>`).join('')+'</table></div></div>';
- document.querySelectorAll('#v-records [data-delete]').forEach(button=>button.onclick=async()=>{const record=r.find(x=>x.id===Number(button.dataset.delete));if(!record||!confirm(`Delete confirmed record ${record.serial_no||record.tag||record.id}?`))return;
-  button.disabled=true;try{await api(`/api/records/${record.id}`,{method:'DELETE'});await loadRecords()}catch(e){button.disabled=false;$('#recordmsg').textContent=`Could not delete record: ${e.message}`}});
-}
-async function loadRules(){const r=await api('/api/rules');
- $('#v-rules').innerHTML=`<div class=card><h2>Rule table (rules.yaml)</h2><table><tr><th>Rule</th><th>Category</th><th>Jurisdiction</th><th>Months</th><th>Source</th><th>Confidence</th><th>Note</th></tr>`+
- r.map(x=>`<tr><td><code>${x.rule_id}</code></td><td>${x.category}</td><td>${x.jurisdiction}</td><td>${x.interval_months}${x.load_test_months?` (+load test ${x.load_test_months})`:''}</td><td class=small>${esc(x.source)}</td><td>${x.confidence}</td><td class="small mut">${esc(x.note)}</td></tr>`).join('')+'</table></div>'}
-init();
-</script></body></html>
+ <div>Jurisdiction</div><div><select id=ojur><option value="">Choose jurisdiction</option>${Object.entries(
+   META.jurisdictions,
+ )
+   .map(
+     ([k, v]) =>
+       `<option value="${esc(k)}" ${k === r.jurisdiction ? "selected" : ""}>${esc(v)}</option>`,
+   )
+   .join("")}</select></div>
+ <div>Capacity</div><div>${input("oswl", r.swl_raw)}</div><div>Site</div><div>${input("osite", r.site)}</div>
+ <div>Inspected On</div><div>${dateInput("olast", r.last_exam_date || r.last_exam_raw)}${dateNotice(r.last_exam_date_format_notice)}</div>
+ <div>Rule interval</div><div>${esc(ruleInterval(r))}</div>
+ <div>Interval in spreadsheet</div><div>${input("ointerval", r.register_interval_raw ?? r.register_interval)}</div>
+ <div>Cert No.</div><div>${input("ocert", r.cert_no)}</div>
+ <div>Due in spreadsheet</div><div>${esc(displayDate(r.register_next_due || dueRaw) || "-")}${dateNotice(r.register_next_due_format_notice)}</div>
+ <div>Next exam date</div><div>${dateInput("onext", r.next_due_override || r.next_due)}</div></div>
+ <p id=oerr class="small warn"></p><button class=p id=osave>Save changes</button>`;
+        s.style.display = "block";
+        if (SAVED.has(id) && r.status !== "duplicate") {
+          $("#oerr").className = "small mut";
+          $("#oerr").textContent = "Changes saved.";
+        }
+        $("#osave").onclick = async () => {
+          const button = $("#osave");
+          button.disabled = true;
+          $("#oerr").textContent = "";
+          SAVED.delete(id);
+          try {
+            const lastExamDate = $("#olast").value.trim();
+            const nextExamDate = $("#onext").value.trim();
+            if (lastExamDate && !isValidDmyDate(lastExamDate))
+              throw new Error("Enter the inspection date as DD-MM-YYYY.");
+            if (nextExamDate && !isValidDmyDate(nextExamDate))
+              throw new Error("Enter the next exam date as DD-MM-YYYY.");
+            const updates = {
+              serial_no: $("#oserial").value,
+              description: $("#odesc").value,
+              tag: $("#otag").value,
+              swl_raw: $("#oswl").value,
+              site: $("#osite").value,
+              cert_no: $("#ocert").value,
+              last_exam_date: lastExamDate,
+              register_interval: $("#ointerval").value,
+              category: $("#ocat").value,
+              jurisdiction: $("#ojur").value || null,
+            };
+            if (nextExamDate !== initialNextExamDate)
+              updates.next_exam_date = nextExamDate;
+            const rr = await post(
+              `/api/batches/${BATCH}/rows/${id}/override`,
+              updates,
+            );
+            ROWS = rr.rows;
+            const updatedRow = ROWS.find((row) => row.id === id);
+            if (!updatedRow) throw new Error("Could not reload the updated record.");
+            if (updatedRow.status !== "duplicate") SAVED.add(id);
+            renderReview();
+            openSide(id);
+          } catch (e) {
+            $("#oerr").textContent = e.message;
+            button.disabled = false;
+          }
+        };
+      }
+      async function loadRecords() {
+        const r = await api("/api/records");
+        $("#v-records").innerHTML =
+          `<div class=card><h2>Confirmed records (${r.length}) <a class="small" href="/api/records.csv" download="ktrack-records.csv">export CSV</a></h2><p id=recordmsg class="small warn"></p><div class=tblwrap><table><tr><th>Tag</th><th>Item</th><th>Serial</th><th>Capacity</th><th>Site</th><th>Inspected On</th><th>Rule interval</th><th>Cert No.</th><th>Next Exam Date</th><th>Applied rule and source</th><th class="actions-col">Actions</th></tr>` +
+          r
+            .map(
+              (x) =>
+                `<tr><td>${esc(x.tag)}</td><td>${esc(x.description)}</td><td>${esc(x.serial_no)}</td><td>${esc(x.swl_raw)}</td><td>${esc(x.site)}</td><td>${esc(displayDate(x.last_exam_date))}</td><td>${esc(ruleInterval(x))}</td><td>${esc(x.cert_no)}</td><td><b>${esc(displayDate(x.next_due))}</b></td><td>${ruleInfo(x)}</td><td class=actions-col><button class=danger data-delete="${x.id}">Delete</button></td></tr>`,
+            )
+            .join("") +
+          "</table></div></div>";
+        document.querySelectorAll("#v-records [data-delete]").forEach(
+          (button) =>
+            (button.onclick = async () => {
+              const record = r.find(
+                (x) => x.id === Number(button.dataset.delete),
+              );
+              if (
+                !record ||
+                !confirm(
+                  `Delete confirmed record ${record.serial_no || record.tag || record.id}?`,
+                )
+              )
+                return;
+              button.disabled = true;
+              try {
+                await api(`/api/records/${record.id}`, { method: "DELETE" });
+                await loadRecords();
+              } catch (e) {
+                button.disabled = false;
+                $("#recordmsg").textContent =
+                  `Could not delete record: ${e.message}`;
+              }
+            }),
+        );
+      }
+      async function loadRules() {
+        const r = await api("/api/rules");
+        $("#v-rules").innerHTML =
+          `<div class=card><h2>Rule table (rules.yaml)</h2><table><tr><th>Rule</th><th>Category</th><th>Jurisdiction</th><th>Months</th><th>Source</th><th>Confidence</th><th>Note</th></tr>` +
+          r
+            .map(
+              (x) =>
+                `<tr><td><code>${x.rule_id}</code></td><td>${x.category}</td><td>${x.jurisdiction}</td><td>${x.interval_months}${x.load_test_months ? ` (+load test ${x.load_test_months})` : ""}</td><td class=small>${esc(x.source)}</td><td>${x.confidence}</td><td class="small mut">${esc(x.note)}</td></tr>`,
+            )
+            .join("") +
+          "</table></div>";
+      }
+      init();
+    </script>
+  </body>
+</html>

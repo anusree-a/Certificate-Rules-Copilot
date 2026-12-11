@@ -11,9 +11,87 @@ KEYWORDS = [
     ("POWERED_APPLIANCE", r"electric|motori[sz]ed|power(ed)? (chain )?hoist|air hoist", 0.85, "powered hoist"),
     ("MANUAL_APPLIANCE", r"chain ?(blk|block|hoist|fall)|c/?block|lever (hoist|block)|tirfor|tifor|come.?along|hand chain|manual hoist|hand winch|hydraulic jack|\bjack\b|trolley hoist", 0.9, "manual lifting appliance"),
     ("POWERED_APPLIANCE", r"crane|electric|power(ed)? hoist|air hoist|winch|forklift|fork lift|telehandler|reach stacker|hoist", 0.8, "powered lifting appliance"),
+    ("ACCESSORY", r"\b(misc(?:ellaneous)? )?tackle\b|\blifting tackle\b|\brigging (gear|tackle)\b", 0.6, "lifting tackle - likely accessory; verify item details"),
     ("ACCESSORY", r"sling|shackle|hook|eye ?bolt|lifting beam|spreader|clamp|swivel|master link|ring\b|hammerlock|turnbuckle|webbing|grommet|soft ?loop|plate lifter|lifting (magnet|tong)", 0.9, "lifting accessory"),
     ("ACCESSORY", r"pulley|snatch block|\bblock\b", 0.55, "pulley/snatch block - could be manual appliance (EIAC) or accessory"),
 ]
+
+
+def _category_key(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (value or "").casefold()).strip()
+
+
+def normalize_register_category(value: str) -> str | None:
+    """Map a spreadsheet category label or common memo synonym to a KTrack category."""
+    key = _category_key(value)
+    if not key:
+        return None
+    labels = category_labels()
+    for category, label in labels.items():
+        if key in {_category_key(category), _category_key(label)}:
+            return category
+    aliases = {
+        "people lifting": "PERSON_LIFTING",
+        "person lifting": "PERSON_LIFTING",
+        "person lifting equipment": "PERSON_LIFTING",
+        "equipment lifting people": "PERSON_LIFTING",
+        "lifting person": "PERSON_LIFTING",
+        "lifting persons": "PERSON_LIFTING",
+        "accessories": "ACCESSORY",
+        "lifting accessory": "ACCESSORY",
+        "lifting accessories": "ACCESSORY",
+        "class c": "ACCESSORY",
+        "pad eye": "PAD_EYE",
+        "pad eyes": "PAD_EYE",
+        "padeye": "PAD_EYE",
+        "lifting lug": "PAD_EYE",
+        "lifting lugs": "PAD_EYE",
+        "manual": "MANUAL_APPLIANCE",
+        "manual equipment": "MANUAL_APPLIANCE",
+        "manual lifting equipment": "MANUAL_APPLIANCE",
+        "manual lifting appliance": "MANUAL_APPLIANCE",
+        "manual lifting appliances": "MANUAL_APPLIANCE",
+        "class b": "MANUAL_APPLIANCE",
+        "powered": "POWERED_APPLIANCE",
+        "powered equipment": "POWERED_APPLIANCE",
+        "powered lifting equipment": "POWERED_APPLIANCE",
+        "powered appliance": "POWERED_APPLIANCE",
+        "powered appliances": "POWERED_APPLIANCE",
+        "class a1": "POWERED_APPLIANCE",
+        "a1": "POWERED_APPLIANCE",
+        "variable radius": "VAR_RADIUS_CRANE",
+        "variable radius crane": "VAR_RADIUS_CRANE",
+        "mobile crane": "VAR_RADIUS_CRANE",
+        "tower crane": "VAR_RADIUS_CRANE",
+        "crawler crane": "VAR_RADIUS_CRANE",
+        "review": "REVIEW",
+        "unknown": "REVIEW",
+        "unknown item": "REVIEW",
+        "human review": "REVIEW",
+        "building lift": "REVIEW",
+        "building lifts": "REVIEW",
+        "elevator": "REVIEW",
+        "escalator": "REVIEW",
+    }
+    return aliases.get(key)
+
+
+def register_category_mismatch(value: str, category: str) -> str | None:
+    if not value:
+        return None
+    labels = category_labels()
+    register_category = normalize_register_category(value)
+    if register_category is None:
+        return (
+            f'Spreadsheet category "{value}" is not a research memo group. '
+            f'KTrack classifies this equipment as "{labels[category]}"; review the category.'
+        )
+    if register_category != category:
+        return (
+            f'Spreadsheet category "{value}" differs from the KTrack category '
+            f'"{labels[category]}". Review the category.'
+        )
+    return None
 
 
 def keyword_classify(text: str) -> dict:
@@ -31,8 +109,9 @@ SYSTEM = ("You classify lifting-equipment descriptions from UAE inspection regis
           "\n".join(f"- {k}: {v}" for k, v in category_labels().items()) +
           "\nRules: slings/shackles/hooks/eyebolts/beams/clamps/blocks=ACCESSORY; pad eyes=PAD_EYE; chain blocks, lever hoists, "
           "Tirfor, jacks=MANUAL_APPLIANCE; electric hoists, winches, forklifts, overhead/gantry cranes=POWERED_APPLIANCE; "
+          "lifting tackle, including 'misc tackle' and rigging gear in an inspection register, is usually ACCESSORY; use low confidence if details are missing. "
           "mobile/tower/crawler cranes=VAR_RADIUS_CRANE; man baskets, MEWPs, scissor lifts, construction/passenger hoists, "
-          "cradles=PERSON_LIFTING; building lifts, escalators, vague or non-equipment text=REVIEW. "
+          "cradles=PERSON_LIFTING; building lifts, escalators, non-equipment text=REVIEW. "
           "If unsure use REVIEW with low confidence. Descriptions may be in Arabic or abbreviated.")
 
 

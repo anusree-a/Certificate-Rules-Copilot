@@ -1,11 +1,11 @@
-import csv, io, os
+import csv, io, os, sqlite3
 from pathlib import Path
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from . import db, rules, normalise as N
 from .llm import LLM
-from .classifier import classify_many
+from .classifier import classify_many, register_category_mismatch
 from .mapper import map_columns, TARGETS, LABELS
 from .parser import parse_workbook
 from .pipeline import build_rows, apply_rules
@@ -112,9 +112,11 @@ class OverrideIn(BaseModel):
 
 def _review_date(value, label):
     raw = N.clean_text(value)
+    if raw and not N.is_dd_mm_yyyy(raw):
+        raise HTTPException(400, f"Enter a valid {label} date in DD-MM-YYYY format")
     parsed = N.parse_date(raw)
     if raw and not parsed:
-        raise HTTPException(400, f"Invalid {label} date; use YYYY-MM-DD")
+        raise HTTPException(400, f"Enter a valid {label} date in DD-MM-YYYY format")
     return raw, parsed.isoformat() if parsed else None
 
 
@@ -147,13 +149,13 @@ def override(bid: str, rid: int, body: OverrideIn):
         flags = []
         if raw:
             N.parse_date(raw, flags)
-        row.update(last_exam_raw=raw, last_exam_date=value)
+        row.update(
+            last_exam_raw=raw,
+            last_exam_date=value,
+            last_exam_date_format_notice=N.date_format_notice(raw, field="Examination date"),
+        )
         row["flags"] = [f for f in row["flags"] if f not in ("AMBIGUOUS_DATE", "MMDD_ASSUMED")] + flags
         row["messages"] = [m for m in row["messages"] if not m.startswith(("Date could", "Date only"))]
-        if "AMBIGUOUS_DATE" in flags:
-            row["messages"].append("Date could be dd/mm or mm/dd - read as dd/mm")
-        if "MMDD_ASSUMED" in flags:
-            row["messages"].append("Date only valid as mm/dd - read as mm/dd")
     if "next_exam_date" in updates:
         _, value = _review_date(updates["next_exam_date"], "next examination")
         row["next_due_override"] = value
@@ -191,9 +193,14 @@ def override(bid: str, rid: int, body: OverrideIn):
                        jurisdiction_source="reviewer" if requested_jurisdiction else None)
         elif detected_jurisdiction:
             row.update(jurisdiction=detected_jurisdiction, jurisdiction_source="site")
+    row["category_mismatch"] = register_category_mismatch(
+        row.get("spreadsheet_category_raw", ""), row["category"]
+    )
     apply_rules(row)
-    db.update_staging([row])
     changed = any(row.get(field) != before[field] for field in editable_fields)
+    if changed:
+        row["reviewed"] = True
+    db.update_staging([row])
     return {"rows": _rows(bid), "changed": changed}
 
 
@@ -204,15 +211,37 @@ class ConfirmIn(BaseModel):
 @app.post("/api/batches/{bid}/confirm")
 def confirm(bid: str, body: ConfirmIn):
     rows = _rows(bid)
-    ok = [r for r in rows if r["id"] in set(body.row_ids) and r["status"] in ("new", "update", "rule_conflict")]
+    selected_ids = set(body.row_ids)
+    ok = [
+        r for r in rows
+        if r["id"] in selected_ids
+        and (
+            r["status"] in ("new", "update", "rule_conflict")
+        )
+    ]
     skipped = len([i for i in body.row_ids]) - len(ok)
-    n = db.commit(ok, bid)
+    for row in ok:
+        row["reviewed"] = True
+    try:
+        n = db.commit(ok, bid)
+    except sqlite3.IntegrityError:
+        raise HTTPException(
+            409,
+            "Another confirmed record already uses this serial number and jurisdiction.",
+        )
+    db.update_staging(ok)
     return {"saved": n, "skipped": skipped, "rows": _rows(bid)}
 
 
 @app.get("/api/records")
 def records():
-    return db.list_records()
+    rows = db.list_records()
+    for row in rows:
+        if not row.get("rule_sources") and row.get("category") and row.get("jurisdiction"):
+            rule = rules.get_rule(row["category"], row["jurisdiction"])
+            if rule:
+                row["rule_sources"] = rule.sources
+    return rows
 
 
 @app.delete("/api/records/{record_id}")
@@ -224,19 +253,26 @@ def delete_record(record_id: int):
 
 @app.get("/api/records.csv")
 def records_csv():
-    cols = ["Tag", "Item", "Serial", "Capacity", "Site", "Inspected On", "Interval", "Cert No.", "Next Exam Date"]
+    cols = ["Category", "Tag", "Item", "Serial", "Capacity", "Site", "Inspected On",
+            "Rule Interval (months)", "Spreadsheet Interval", "Cert No.", "Next Exam Date"]
     buf = io.StringIO(); w = csv.DictWriter(buf, cols, extrasaction="ignore"); w.writeheader()
+    def iso_date(value):
+        parsed = N.parse_date(value)
+        return parsed.isoformat() if parsed else ""
+
     for row in db.list_records():
         w.writerow({
+            "Category": row.get("category"),
             "Tag": row.get("tag"),
             "Item": row.get("description"),
             "Serial": row.get("serial_no"),
             "Capacity": row.get("swl_raw"),
             "Site": row.get("site"),
-            "Inspected On": row.get("last_exam_date"),
-            "Interval": row.get("register_interval_raw") or row.get("register_interval"),
+            "Inspected On": iso_date(row.get("last_exam_date")),
+            "Rule Interval (months)": row.get("interval_months"),
+            "Spreadsheet Interval": row.get("register_interval_raw") or row.get("register_interval"),
             "Cert No.": row.get("cert_no"),
-            "Next Exam Date": row.get("next_due"),
+            "Next Exam Date": iso_date(row.get("next_due")),
         })
     return Response(
         content=buf.getvalue(),

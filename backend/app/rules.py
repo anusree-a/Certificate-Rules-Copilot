@@ -19,6 +19,7 @@ class Rule:
     load_test_months: int | None
     source: str
     url: str
+    sources: list[dict]
     confidence: str
     note: str
     flag_conflict: bool
@@ -30,8 +31,12 @@ def get_rule(category: str, jurisdiction: str) -> Rule | None:
     if not cat or not j or jurisdiction not in cat["rules"]:
         return None
     r = cat["rules"][jurisdiction]
+    sources = [
+        {"tag": tag, **_DATA["sources"][tag]}
+        for tag in r.get("source_tags", [])
+    ]
     return Rule(f'{j["code"]}-{category}-{r["interval_months"]}M', category, jurisdiction, r["interval_months"],
-                r.get("load_test_months"), r["source"], r["url"], r.get("confidence", "medium"),
+                r.get("load_test_months"), r["source"], r["url"], sources, r.get("confidence", "medium"),
                 r.get("note", ""), bool(r.get("flag_conflict")))
 
 

@@ -45,7 +45,7 @@ def parse_date(v, flags: list | None = None) -> date | None:
         if m:
             a, b, y = int(m[1]), int(m[2]), int(m[3])
             y = y + 2000 if y < 100 else y
-            if a <= 12 and b <= 12 and a != b:
+            if "-" not in m[0] and a <= 12 and b <= 12 and a != b:
                 flags.append("AMBIGUOUS_DATE")  # read as dd/mm (UAE convention)
             if b > 12 and a <= 12:  # clearly mm/dd
                 flags.append("MMDD_ASSUMED")
@@ -56,6 +56,36 @@ def parse_date(v, flags: list | None = None) -> date | None:
     except (ValueError, OverflowError):
         return None
     return None
+
+
+def is_dd_mm_yyyy(v) -> bool:
+    match = re.fullmatch(r"(\d{2})-(\d{2})-(\d{4})", clean_text(v))
+    if not match:
+        return False
+    try:
+        date(int(match[3]), int(match[2]), int(match[1]))
+        return True
+    except ValueError:
+        return False
+
+
+def format_date_dmy(v) -> str:
+    parsed = parse_date(v)
+    return parsed.strftime("%d-%m-%Y") if parsed else ""
+
+
+def date_format_notice(v, excel_format: str | None = None, field: str = "Spreadsheet date") -> str:
+    text = clean_text(v)
+    if text.lower() in MISSING:
+        return ""
+    formatted = re.sub(r"\[[^\]]+\]", "", excel_format or "").split(";")[0]
+    formatted = re.sub(r'"[^"]*"|\\.', "", formatted)
+    excel_dmy = re.search(r"(?i)(?:^|[^a-z])dd-mm-yyyy(?:$|[^a-z])", formatted)
+    if is_dd_mm_yyyy(text) or excel_dmy:
+        return ""
+    if parse_date(v):
+        return f"{field} uses another format; the app displays it as DD-MM-YYYY."
+    return f"{field} is invalid or unreadable. Use DD-MM-YYYY."
 
 
 def parse_months(v) -> int | None:
@@ -97,3 +127,9 @@ def detect_zone(text: str) -> str | None:
         if re.search(pat, t):
             return z
     return None
+
+def detect_unique_jurisdiction(text: str) -> str | None:
+    """Like detect_jurisdiction but returns None if the text names more than one jurisdiction (never guess)."""
+    t = clean_text(text).lower()
+    hits = {key for key, pat in _JUR if re.search(pat, t)}
+    return hits.pop() if len(hits) == 1 else None

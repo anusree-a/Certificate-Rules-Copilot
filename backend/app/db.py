@@ -52,17 +52,33 @@ def load_staging(bid) -> list[dict]:
 
 def existing_index() -> dict:
     with conn() as c:
-        return {(r["serial_no"], r["jurisdiction"]): r["last_exam_date"] for r in c.execute("SELECT * FROM records")}
+        return {
+            (r["serial_no"], r["jurisdiction"]): {"id": r["id"], "last_exam_date": r["last_exam_date"]}
+            for r in c.execute("SELECT * FROM records")
+        }
 
 
 def commit(rows: list[dict], bid: str) -> int:
     now = datetime.now().isoformat(timespec="seconds")
     with conn() as c:
         for r in rows:
-            c.execute("""INSERT INTO records(serial_no,jurisdiction,last_exam_date,data,confirmed_at,batch_id) VALUES(?,?,?,?,?,?)
-                ON CONFLICT(serial_no,jurisdiction) DO UPDATE SET last_exam_date=excluded.last_exam_date,data=excluded.data,
-                confirmed_at=excluded.confirmed_at,batch_id=excluded.batch_id""",
-                      (r["serial_no"], r["jurisdiction"], r["last_exam_date"], json.dumps(r), now, bid))
+            record_data = {k: v for k, v in r.items() if k not in ("reviewed", "confirmed_record_id")}
+            values = (r["serial_no"], r["jurisdiction"], r["last_exam_date"], json.dumps(record_data), now, bid)
+            record_id = r.get("confirmed_record_id")
+            if record_id:
+                updated = c.execute("""UPDATE records SET serial_no=?,jurisdiction=?,last_exam_date=?,data=?,confirmed_at=?,batch_id=?
+                    WHERE id=?""", (*values, record_id))
+                if not updated.rowcount:
+                    record_id = None
+            if not record_id:
+                c.execute("""INSERT INTO records(serial_no,jurisdiction,last_exam_date,data,confirmed_at,batch_id) VALUES(?,?,?,?,?,?)
+                    ON CONFLICT(serial_no,jurisdiction) DO UPDATE SET last_exam_date=excluded.last_exam_date,data=excluded.data,
+                    confirmed_at=excluded.confirmed_at,batch_id=excluded.batch_id""", values)
+                record_id = c.execute(
+                    "SELECT id FROM records WHERE serial_no=? AND jurisdiction=?",
+                    (r["serial_no"], r["jurisdiction"]),
+                ).fetchone()["id"]
+            r["confirmed_record_id"] = record_id
     return len(rows)
 
 

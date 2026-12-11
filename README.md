@@ -1,62 +1,72 @@
-# KTrack Certificate Rules Copilot (Task A)
+# KTrack Certificate Rules Copilot
 
-Imports messy lifting-equipment Excel registers, lets an LLM **map columns and classify items**, then **code** (not the LLM) calculates the next examination date from a rule table. A person reviews and confirms; nothing is saved before that.
+KTrack imports lifting-equipment inspection registers from Excel. It maps spreadsheet columns, classifies equipment, checks the register's dates against researched examination rules, and lets a reviewer confirm records before they are saved.
 
-## Run it (one command)
-```bash
-cp .env.example .env        # optional: add a free Gemini/Groq key. Works without one.
-docker compose up --build   # then open http://localhost:8000
+## Run the app
+
+You need Docker Desktop installed and running. From the project folder, run this one command ( Add the LLM API before running) :
+
+```powershell
+docker compose up --build
 ```
-No Docker: `make local` (creates a venv, installs, starts on :8000). Evaluation: `make eval`. Tests: `make test`.
 
-With no key the app uses a **keyword fallback classifier** and a **header-regex mapper** (status shown top-right). To use an LLM, set `LLM_PROVIDER=gemini|groq|ollama` plus the matching key or local Ollama URL in `.env` (all have free options). The checked-in `.env.example` shows the provider/key settings. A provider-side `HTTP 403` / Cloudflare `1010` response means the provider is rejecting access; check the provider account/network or configure another provider.
+Then open [http://localhost:8000](http://localhost:8000). The first run builds the app image and may take a few minutes. The app works without an API key: it uses local keyword-based classification and column matching. Stop it with `Ctrl+C`. Confirmed records are kept in the `storage` folder.
 
-Demo path: Upload your Excel file → columns are mapped and classified automatically → Review (filter rows, edit fields including the next exam date, and see statuses update) → Confirm selected (or select all confirmable rows) → Records. The review screen counts edited rows. Refreshing the page clears the current unconfirmed batch but preserves confirmed records. Confirmed records can be deleted individually from the Records page and exported as CSV with Tag, Item, Serial, Capacity, Site, Inspected On, Interval, Cert No., and Next Exam Date columns. The header shows whether the AI is connected.
+###  Enable an LLM
 
-## Architecture
-```
-Excel ─▶ parser.py (header row, merged cells, junk rows)        [code]
-      ─▶ mapper.py (column → field, confidence)                  [LLM, regex fallback, validated]
-      ─▶ normalise.py (dates, SWL, serial, jurisdiction)         [code]
-      ─▶ classifier.py (category, confidence, reason)            [LLM batched+cached, keyword fallback]
-      ─▶ rules.py + rules.yaml (interval, next due, source)      [code only]
-      ─▶ reconcile.py (new/update/duplicate/error/rule_conflict) [code]
-      ─▶ staging table ─▶ human Confirm ─▶ records table (SQLite)
-```
-Layout: `backend/app` (FastAPI + single-page UI in `static/`), `data/` (registers + `generate_data.py`), `eval/` (labelled set, `run.py`, `report.md`), `docs/`.
+To use Gemini model, create a `.env` file from `.env.example`, select a provider, and add its required key or URL. Restart with `docker compose up --build`. Keep API keys private; do not commit `.env`.
+
+## Using the app
+
+1. Upload an `.xlsx` register.
+2. Check the suggested column mapping.
+3. Review the rows. KTrack classifies each item from its description. 
+4. Confirm the selected rows. Only confirmed records are saved.
+5. View, delete, or export confirmed records from **Records**.
+
+Dates are shown and entered as `DD-MM-YYYY`. KTrack parses other spreadsheet date formats when possible and reports dates it cannot read.
 
 ## Design decisions
-- **LLM interprets, code decides, human confirms.** The LLM never outputs a date or interval. It only returns an enum category + confidence + reason, validated against the allowed list; anything invalid falls back to keywords.
-- **Rules are data** (`rules.yaml`: category × jurisdiction → months, rule id, source clause, link, confidence, note). Every record carries `rule_id` and source. Intervals in the spreadsheet are only *compared*, never trusted.
-- **Stricter reading wins on source conflicts** (Dubai accessories 6m, pad eyes 6m) and the conflict is stored as a note and shown. Pad eyes are always flagged `rule_conflict`.
-- **Statuses** (precedence error > duplicate > rule_conflict > update > new): error = missing serial/date, future date, unknown jurisdiction, or category REVIEW. Duplicate = same serial+jurisdiction+exam date in the file, already saved, or a newer saved exam exists. Update = same serial, newer exam than the saved one.
-- **Date ambiguity**: slash dates read as dd/mm (UAE); if both parts ≤12 the row gets an `AMBIGUOUS_DATE` note; clearly mm/dd is accepted with a note.
-- **Jurisdiction** is detected per row (emirate column → site → sheet title → upload default), so a RAK client with an Abu Dhabi branch row gets the Abu Dhabi rules.
-- **Cost control for free tiers**: descriptions deduplicated and sent ~20 per call, temperature 0, every answer cached on disk by prompt hash, retry with backoff on 429.
-- Prompt-injection hygiene: cell text is passed as data, outputs are schema-validated.
 
-## Trade-offs / known limits
-- UI is one vanilla-JS HTML file served by FastAPI (no Node build) → true one-command start, less polish than React.
-- SQLite, no auth, no multi-user locking.
-- Mapping is per sheet; a workbook mixing different layouts across sheets is handled, but merged data blocks beside each other are not.
-- Rules marked medium confidence: Dubai manual equipment (Trakhees Annex 1 rows unreadable), RAK mainland (federal ETR 06 applied), variable-radius crane load-test interval only known for Abu Dhabi.
-- Pulley/snatch blocks: memo groups them as accessories, EIAC lists pulleys as manual equipment. Classified ACCESSORY with low confidence (0.55) so they are flagged.
-- The keyword baseline was written by me after seeing similar descriptions, so its eval score is optimistic. Treat the two deliberate misses (Arabic term, misspelling "Tirfer") as the real signal.
-- The Gemini/Groq/Ollama request code follows the public REST formats but **was not run against live APIs in the build environment**. Run once with your key and commit `eval/llm_cache.json` so reviewers can use `--offline`.
-- Free-tier model names change: override with `GEMINI_MODEL` / `GROQ_MODEL`.
+- **AI interprets; code calculates.** An enabled LLM can map columns and classify equipment. Answers are checked against the app's allowed fields and categories. 
 
-## Evaluation
-`python eval/run.py [--provider gemini] [--offline]` → `eval/report.md`: 42 hand-labelled rows (category, jurisdiction, next due), baseline vs LLM, per-category recall, top failure patterns, every failing row. Labels come from the memo's rules, not from running the code.
+- **The spreadsheet is evidence.** KTrack classifies from the equipment description even when the spreadsheet has no category. When a category is present, KTrack compares it with its own classification and flags differences for a reviewer.
+
+- **Intervals come from researched rules.** The rules table uses equipment category and jurisdiction to select an interval and source. Code calculates the next examination date; it does not ask the LLM to calculate it or trust the spreadsheet's interval.
+
+- **A person confirms records.** Review shows new, update, duplicate, error, and rule-conflict rows. Unresolved errors and duplicates cannot be confirmed. Rule conflicts are shown so a reviewer can check them before saving.
+
+- **Keep dates consistent.** Dates are stored internally in ISO format and displayed as `DD-MM-YYYY`.
+
+- **Keep the system simple to run.** The interface is a single HTML page served by FastAPI, and SQLite stores records locally. This avoids a separate frontend build step.
+
+## Trade-offs and limitations
+
+- Mapping is performed per worksheet. Workbooks with complicated merged layouts or multiple tables placed side by side may need manual cleanup.
+- SQLite is suitable for a local single-user demo. The app has no authentication or multi-user locking and is not configured as a production service.
+- Evaluation labels are hand-written. The keyword baseline was developed using similar examples, so its score may overstate performance on new registers. The LLM should be evaluated on additional client data before operational use.
+- If an external LLM provider is enabled, spreadsheet samples and equipment descriptions may be sent to that provider for mapping or classification. Use only data approved for that service.
+
+## Evaluation and tests
+
+Run the evaluation from the project folder:
+
+```powershell
+python eval/run.py --offline
+```
+
+This checks two hand-labelled sets: 40 rows from a messy Excel register and 42 equipment descriptions. The script refuses datasets with fewer than 30 rows, checks category and due-date accuracy, and writes the detailed results and most common failure patterns to `eval/report.md`. Expected due dates are checked against a separate calculator based on the research memo's intervals, not the app's rule table.
 
 ## Adding a client in Saudi Arabia
-1. Research the Saudi rules (e.g. which authority/standard governs lifting equipment) and add `saudi` under `jurisdictions:` and a `saudi:` entry per category in `rules.yaml`, each with source + link. Engine code is unchanged.
-2. Add Saudi place names (Riyadh, Jubail, Dammam, Yanbu, NEOM…) to `_JUR` in `normalise.py`; rename "emirate" to "jurisdiction" in labels.
-3. Hijri dates and Eastern Arabic digits (٠١٢٣) in `parse_date` (e.g. `hijri-converter`); extend `PATTERNS` and keyword lists with Saudi/Arabic headers and terms (the LLM already handles most Arabic).
-4. Add a Saudi sample register and 10+ labelled eval rows; re-run `make eval`.
-5. If rules differ by sector (e.g. Aramco, Royal Commission sites), extend the rule key from `category × jurisdiction` to `category × jurisdiction × site-regime`.
 
-## Before you submit (things I could not do for you)
-- Replace each `url` in `rules.yaml` with the exact PDF link of the cited clause and put the same links in the memo.
-- Fix the memo (2 pages max, links on every source, remove stray text and the duplicated heading in section 3). `docs/research_memo_DRAFT.pdf` is your original.
-- Fill `docs/research_log.md` truthfully (searches, rejected sources, AI errors).
-- Re-check the 42 labels yourself, record the demo video, push to Git.
+Do not assume the UAE intervals apply in Saudi Arabia. Research and confirm the applicable Saudi requirements first, including any differences by equipment type, industry, and site operator.
+
+1. **Document the rules.** Identify the relevant Saudi authorities, standards, and site-specific requirements. Record source links, examination intervals, equipment groupings, certificate requirements, disagreements, and unresolved questions.
+
+2. **Add the jurisdiction and rule data.** Add a Saudi jurisdiction entry and the researched intervals, source citations, and links for each supported equipment category in `backend/app/rules.yaml`. Do not add an interval until it has a source and an explicit decision.
+
+3. **Teach KTrack to recognize locations.** Add confirmed Saudi city and region names to the jurisdiction detector in `backend/app/normalise.py`. Update interface labels from “emirate” to “jurisdiction” where appropriate.
+
+4. **Review local data formats and terminology.** Check Saudi register headers, category names, Arabic terms, date conventions, and number formats. Extend the mapper and classifier only where sample data shows they are needed.
+
+5. **Add evidence and test it.** Create a realistic Saudi sample register and hand-label examples for every new rule group. Run the evaluation and tests; verify both category decisions and calculated due dates against the research.

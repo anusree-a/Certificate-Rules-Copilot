@@ -1,0 +1,41 @@
+file,sheet,row_no,expected_category,expected_jurisdiction,expected_last_exam,expected_next_due,expected_status,comment
+register_1_falcon_offshore_mixed.xlsx,Register,6,MANUAL_APPLIANCE,abu_dhabi,2026-01-14,2027-01-14,new,
+register_1_falcon_offshore_mixed.xlsx,Register,7,MANUAL_APPLIANCE,abu_dhabi,2026-02-10,2027-02-10,new,
+register_1_falcon_offshore_mixed.xlsx,Register,8,MANUAL_APPLIANCE,dubai,2026-03-12,2026-09-12,rule_conflict,
+register_1_falcon_offshore_mixed.xlsx,Register,9,MANUAL_APPLIANCE,abu_dhabi,2026-03-05,2027-03-05,new,
+register_1_falcon_offshore_mixed.xlsx,Register,10,MANUAL_APPLIANCE,dubai,2026-05-05,2026-11-05,new,
+register_1_falcon_offshore_mixed.xlsx,Register,11,MANUAL_APPLIANCE,rak,2026-04-28,2027-04-28,new,
+register_1_falcon_offshore_mixed.xlsx,Register,12,ACCESSORY,abu_dhabi,2026-03-20,2026-09-20,rule_conflict,old interval
+register_1_falcon_offshore_mixed.xlsx,Register,13,ACCESSORY,abu_dhabi,2026-03-20,2026-09-20,new,
+register_1_falcon_offshore_mixed.xlsx,Register,14,ACCESSORY,dubai,2026-06-11,2026-12-11,new,
+register_1_falcon_offshore_mixed.xlsx,Register,15,ACCESSORY,abu_dhabi,2026-04-11,2026-10-11,rule_conflict,
+register_1_falcon_offshore_mixed.xlsx,Register,16,ACCESSORY,abu_dhabi,2026-04-11,2026-10-11,new,
+register_1_falcon_offshore_mixed.xlsx,Register,17,ACCESSORY,rak,2026-01-15,2026-07-15,new,
+register_1_falcon_offshore_mixed.xlsx,Register,18,ACCESSORY,dubai,2026-02-03,2026-08-03,rule_conflict,due date copied wrongly
+register_1_falcon_offshore_mixed.xlsx,Register,19,ACCESSORY,abu_dhabi,2026-04-30,2026-10-30,new,
+register_1_falcon_offshore_mixed.xlsx,Register,20,ACCESSORY,abu_dhabi,2026-04-30,2026-10-30,new,
+register_1_falcon_offshore_mixed.xlsx,Register,22,ACCESSORY,dubai,2026-09-09,2027-03-09,new,
+register_1_falcon_offshore_mixed.xlsx,Register,23,ACCESSORY,dubai,2026-08-04,2027-02-04,new,accessory or manual?
+register_1_falcon_offshore_mixed.xlsx,Register,24,ACCESSORY,abu_dhabi,2026-06-30,2026-12-30,new,
+register_1_falcon_offshore_mixed.xlsx,Register,25,PAD_EYE,abu_dhabi,2026-05-19,2026-11-19,rule_conflict,
+register_1_falcon_offshore_mixed.xlsx,Register,26,PAD_EYE,rak,2026-05-19,2026-11-19,rule_conflict,
+register_1_falcon_offshore_mixed.xlsx,Register,27,PERSON_LIFTING,abu_dhabi,2026-06-17,2026-12-17,rule_conflict,
+register_1_falcon_offshore_mixed.xlsx,Register,28,PERSON_LIFTING,dubai,2026-03-18,2026-09-18,new,
+register_1_falcon_offshore_mixed.xlsx,Register,29,PERSON_LIFTING,dubai,2026-07-01,2027-01-01,new,
+register_1_falcon_offshore_mixed.xlsx,Register,30,PERSON_LIFTING,abu_dhabi,2026-06-02,2026-12-02,new,
+register_1_falcon_offshore_mixed.xlsx,Register,31,VAR_RADIUS_CRANE,dubai,2026-04-21,2027-04-21,new,
+register_1_falcon_offshore_mixed.xlsx,Register,32,VAR_RADIUS_CRANE,abu_dhabi,2026-10-12,2027-10-12,new,
+register_1_falcon_offshore_mixed.xlsx,Register,33,POWERED_APPLIANCE,dubai,2026-01-13,2027-01-13,new,
+register_1_falcon_offshore_mixed.xlsx,Register,34,POWERED_APPLIANCE,abu_dhabi,2026-06-30,2027-06-30,new,
+register_1_falcon_offshore_mixed.xlsx,Register,35,POWERED_APPLIANCE,rak,2026-09-10,2027-09-10,new,
+register_1_falcon_offshore_mixed.xlsx,Register,36,POWERED_APPLIANCE,abu_dhabi,2026-01-22,2027-01-22,new,
+register_1_falcon_offshore_mixed.xlsx,Register,37,REVIEW,,2026-02-01,,error,OEM serviced
+register_1_falcon_offshore_mixed.xlsx,Register,38,MANUAL_APPLIANCE,abu_dhabi,2026-01-14,2027-01-14,duplicate,entered twice
+register_1_falcon_offshore_mixed.xlsx,Register,39,ACCESSORY,abu_dhabi,2026-05-05,2026-11-05,error,plate missing
+register_1_falcon_offshore_mixed.xlsx,Register,40,ACCESSORY,abu_dhabi,2027-02-15,2027-08-15,error,date typo?
+register_1_falcon_offshore_mixed.xlsx,Register,41,ACCESSORY,abu_dhabi,,,error,booked
+register_1_falcon_offshore_mixed.xlsx,Register,42,ACCESSORY,,2026-06-20,,error,
+register_1_falcon_offshore_mixed.xlsx,Register,43,MANUAL_APPLIANCE,abu_dhabi,2026-02-18,2027-02-18,new,
+register_1_falcon_offshore_mixed.xlsx,Register,44,ACCESSORY,dubai,2026-02-19,2026-08-19,new,
+register_1_falcon_offshore_mixed.xlsx,Register,45,PERSON_LIFTING,abu_dhabi,2026-02-20,2026-08-20,new,
+register_1_falcon_offshore_mixed.xlsx,Register,46,ACCESSORY,rak,2026-02-21,2026-08-21,new,

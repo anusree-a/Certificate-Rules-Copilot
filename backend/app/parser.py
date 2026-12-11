@@ -1,5 +1,6 @@
 """Read messy workbooks: find the header row, fill merged cells, drop junk rows. No LLM."""
 import io
+from datetime import date, datetime
 import openpyxl
 from .normalise import clean_text
 
@@ -41,6 +42,12 @@ def parse_workbook(data: bytes) -> list[dict]:
             first = clean_text(vals[0]).lower()
             if first.startswith(("total", "grand total", "note", "prepared", "signed")) and sum(1 for v in vals if clean_text(v)) <= 2:
                 continue
-            out.append({"row_no": i, "cells": dict(zip(headers, vals[:len(headers)]))})
+            cells = dict(zip(headers, vals[:len(headers)]))
+            date_formats = {
+                headers[j]: ws.cell(i, j + 1).number_format
+                for j, value in enumerate(vals[:len(headers)])
+                if isinstance(value, (date, datetime)) or ws.cell(i, j + 1).is_date
+            }
+            out.append({"row_no": i, "cells": cells, "date_formats": date_formats})
         sheets.append({"sheet": ws.title, "title": title, "headers": headers, "rows": out})
     return sheets

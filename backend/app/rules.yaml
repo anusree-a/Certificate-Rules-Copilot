@@ -1,48 +1,78 @@
-# SINGLE SOURCE OF TRUTH for examination intervals. No interval is hard-coded in Python.
-# Derived from docs/research_memo. Replace each `url` landing page with the exact PDF link before submitting.
+
 version: 1
 jurisdictions:
   abu_dhabi: {name: Abu Dhabi, code: AD}
   dubai:     {name: Dubai,     code: DXB}
   rak:       {name: Ras Al Khaimah, code: RAK}
 
+sources:
+  S1:
+    source: "ADQCC, ADS 22/2018"
+    links:
+      - {label: "ADS 22 PDF", url: "https://qcc.gov.ae/-/media/Project/QCC/QCC/Documents/Quality-Infrastructure-Documents/Abu-Dhabi-Specification/Abu-Dhabi-Specifications/ADS-22---Inspection-of-Lifting-Equipments-and-Lifiting-Equipments-Accessories.pdf"}
+  S2:
+    source: "ADPHC, ADOSH-SF CoP 34.0 v4.1 (2026)"
+    links:
+      - {label: "CoP 34.0 PDF", url: "https://www.adphc.gov.ae/-/media/Project/ADPHC/ADPHC/PDF/OSHAD-SF/Codes-of-Practise/2026/COP-340--Safe-Use-of-Lifting-Equipment-and-Lifting-Accessories-v41-English.pdf"}
+  S3:
+    source: "Dubai Municipality, GU48 V4.0 (2024); GU48 V5.0 listing"
+    links:
+      - {label: "GU48 V4.0 PDF", url: "https://www.dm.gov.ae/wp-content/uploads/2024/07/DM-HSD-GU48-ECLA2_Technical-Guidelines-for-Examination-and-Certification-of-Cranes-Hoists-Lifts-and-Other-Lifting-Equipment_V4.pdf"}
+      - {label: "GU48 V5.0 listing", url: "https://www.dm.gov.ae/documents/hsd-gu48/"}
+  S4:
+    source: "EIAC, EIAC-RQ-IB-002 Rev 04"
+    links:
+      - {label: "EIAC PDF", url: "https://eiac.gov.ae/wp-content/uploads/2025/08/EIAC-RQ-IB-002-Lifting-Equipment-Lifting-Accessories.pdf"}
+  S5:
+    source: "ENAS/MoIAT, ETR 06"
+    links:
+      - {label: "ETR 06 PDF", url: "https://moiat.gov.ae/-/media/site/moiat/open-data-document-library/2021/november/etr-06-for-lifting-equipment-inspection-bodies_rev0.ashx"}
+  S6:
+    source: "RAKEZ, HS&E Regulations 1st ed. (2022)"
+    links:
+      - {label: "RAKEZ PDF", url: "https://rakez.com/upload/managedocument/hse_regulations_20220401165612.pdf"}
+  S7:
+    source: "PCFC/Trakhees, IO-REG-11.0"
+    links:
+      - {label: "Trakhees PDF", url: "https://pcfc.ae/en/Rules%20and%20Regulations/Trakhees/Environment,%20Health%20&%20Safety/Freezone%20Industrial%20Operations/Rules%20&%20Regulations/PCFC-TRK-EHS-IO-REG-11.0,%20Lifting%20Equipment%20Protocol.pdf"}
+
 categories:
   PERSON_LIFTING:
     label: Equipment that lifts people (man baskets, MEWPs, construction/passenger hoists, cradles)
     rules:
-      abu_dhabi: {interval_months: 6, source: "ADS 22/2018 s5.6; ADOSH-SF CoP 34.0 v4.1 s3.11(c)", url: "https://www.qcc.abudhabi.ae", confidence: high}
-      dubai:     {interval_months: 6, source: "EIAC-RQ-IB-002 Rev04 Annex B", url: "https://www.eiac.gov.ae", confidence: high}
-      rak:       {interval_months: 6, source: "RAKEZ HS&E Regs 2022 s11, Table 11-A class A2 (ETR 06 s4.9)", url: "https://www.rakez.com", confidence: high}
+      abu_dhabi: {interval_months: 6, source: "ADS 22/2018 s5.6; ADOSH-SF CoP 34.0 v4.1 s3.11(c)", source_tags: [S1, S2], url: "https://www.qcc.abudhabi.ae", confidence: high}
+      dubai:     {interval_months: 6, source: "EIAC-RQ-IB-002 Rev04 Annex B", source_tags: [S4], url: "https://www.eiac.gov.ae", confidence: high}
+      rak:       {interval_months: 6, source: "RAKEZ HS&E Regs 2022 s11, Table 11-A class A2 (ETR 06 s4.9)", source_tags: [S6, S5], url: "https://www.rakez.com", confidence: high}
   ACCESSORY:
     label: Lifting accessories (slings, shackles, hooks, eyebolts, beams, clamps, pulley/snatch blocks)
     rules:
-      abu_dhabi: {interval_months: 6, source: "ADOSH-SF CoP 34.0 s3.11(f); ADS 22/2018 s5.6(i)", url: "https://www.qcc.abudhabi.ae", confidence: high}
-      dubai:     {interval_months: 6, source: "EIAC-RQ-IB-002 Rev04 Annex B (DM GU48 says 12m; stricter EIAC/Trakhees chosen)", url: "https://www.eiac.gov.ae", confidence: high, note: "Source conflict: Dubai Municipality GU48 says 12 months for all gear; EIAC and Trakhees say 6. Stricter 6 months applied."}
-      rak:       {interval_months: 6, source: "RAKEZ HS&E Regs 2022 s11.6(d), Table 11-A class C", url: "https://www.rakez.com", confidence: high}
+      abu_dhabi: {interval_months: 6, source: "ADOSH-SF CoP 34.0 s3.11(f); ADS 22/2018 s5.6(i)", source_tags: [S2, S1], url: "https://www.qcc.abudhabi.ae", confidence: high}
+      dubai:     {interval_months: 6, source: "EIAC-RQ-IB-002 Rev04 Annex B (DM GU48 says 12m; stricter EIAC/Trakhees chosen)", source_tags: [S4, S3, S7], url: "https://www.eiac.gov.ae", confidence: high, note: "Source conflict: Dubai Municipality GU48 says 12 months for all gear; EIAC and Trakhees say 6. Stricter 6 months applied."}
+      rak:       {interval_months: 6, source: "RAKEZ HS&E Regs 2022 s11.6(d), Table 11-A class C", source_tags: [S6], url: "https://www.rakez.com", confidence: high}
   PAD_EYE:
     label: Pad eyes / lifting lugs (documents disagree on equipment vs accessory)
     rules:
-      abu_dhabi: {interval_months: 6, source: "ADS 22/2018 App. A-2 #30 (accessory reading); EIAC Annex B", url: "https://www.qcc.abudhabi.ae", confidence: medium, flag_conflict: true, note: "Sources disagree whether pad eyes are equipment (12m) or accessories (6m). Stricter 6m applied; confirm with client."}
-      dubai:     {interval_months: 6, source: "EIAC-RQ-IB-002 Rev04 Annex B (accessory reading)", url: "https://www.eiac.gov.ae", confidence: medium, flag_conflict: true, note: "Sources disagree whether pad eyes are equipment (12m) or accessories (6m). Stricter 6m applied; confirm with client."}
-      rak:       {interval_months: 6, source: "ETR 06 class C (accessory reading) via RAKEZ Table 11-A", url: "https://www.rakez.com", confidence: medium, flag_conflict: true, note: "Sources disagree whether pad eyes are equipment (12m) or accessories (6m). Stricter 6m applied; confirm with client."}
+      abu_dhabi: {interval_months: 6, source: "ADS 22/2018 App. A-2 #30 (accessory reading); EIAC Annex B", source_tags: [S1, S4], url: "https://www.qcc.abudhabi.ae", confidence: medium, flag_conflict: true, note: "Sources disagree whether pad eyes are equipment (12m) or accessories (6m). Stricter 6m applied; confirm with client."}
+      dubai:     {interval_months: 6, source: "EIAC-RQ-IB-002 Rev04 Annex B (accessory reading)", source_tags: [S4, S3], url: "https://www.eiac.gov.ae", confidence: medium, flag_conflict: true, note: "Sources disagree whether pad eyes are equipment (12m) or accessories (6m). Stricter 6m applied; confirm with client."}
+      rak:       {interval_months: 6, source: "ETR 06 class C (accessory reading) via RAKEZ Table 11-A", source_tags: [S6, S5], url: "https://www.rakez.com", confidence: medium, flag_conflict: true, note: "Sources disagree whether pad eyes are equipment (12m) or accessories (6m). Stricter 6m applied; confirm with client."}
   MANUAL_APPLIANCE:
     label: Manual lifting appliances (chain blocks, lever hoists, Tirfor, jacks)
     rules:
-      abu_dhabi: {interval_months: 12, source: "ADS 22/2018 s5.6(ii), App. A-1 #24", url: "https://www.qcc.abudhabi.ae", confidence: high}
-      dubai:     {interval_months: 6,  source: "EIAC-RQ-IB-002 Rev04 Annex B (manual equipment)", url: "https://www.eiac.gov.ae", confidence: medium, note: "Dubai (EIAC) is 6 months for manual equipment; AD/RAK/federal are 12. Trakhees Annex 1 manual rows unreadable in source PDF."}
-      rak:       {interval_months: 12, source: "RAKEZ HS&E Regs 2022 Table 11-A class B (ETR 06 s4.9)", url: "https://www.rakez.com", confidence: high}
+      abu_dhabi: {interval_months: 12, source: "ADS 22/2018 s5.6(ii), App. A-1 #24", source_tags: [S1], url: "https://www.qcc.abudhabi.ae", confidence: high}
+      dubai:     {interval_months: 6,  source: "EIAC-RQ-IB-002 Rev04 Annex B (manual equipment)", source_tags: [S4, S7], url: "https://www.eiac.gov.ae", confidence: medium, note: "Dubai (EIAC) is 6 months for manual equipment; AD/RAK/federal are 12. Trakhees Annex 1 manual rows unreadable in source PDF."}
+      rak:       {interval_months: 12, source: "RAKEZ HS&E Regs 2022 Table 11-A class B (ETR 06 s4.9)", source_tags: [S6, S5], url: "https://www.rakez.com", confidence: high}
   POWERED_APPLIANCE:
     label: Powered appliances (cranes, electric hoists, winches, forklifts)
     rules:
-      abu_dhabi: {interval_months: 12, source: "ADS 22/2018 s5.6(ii); CoP 34.0 s3.11(a)", url: "https://www.qcc.abudhabi.ae", confidence: high}
-      dubai:     {interval_months: 12, source: "DM GU48 V5.0 Req.1; EIAC Annex B", url: "https://www.dm.gov.ae", confidence: high}
-      rak:       {interval_months: 12, source: "RAKEZ HS&E Regs 2022 Table 11-A class A1", url: "https://www.rakez.com", confidence: high, note: "RAKEZ App. F mentions a 6-month test certificate (NOC/permit cycle) - out of scope."}
+      abu_dhabi: {interval_months: 12, source: "ADS 22/2018 s5.6(ii); CoP 34.0 s3.11(a)", source_tags: [S1, S2], url: "https://www.qcc.abudhabi.ae", confidence: high}
+      dubai:     {interval_months: 12, source: "DM GU48 V5.0 Req.1; EIAC Annex B", source_tags: [S3, S4], url: "https://www.dm.gov.ae", confidence: high}
+      rak:       {interval_months: 12, source: "RAKEZ HS&E Regs 2022 Table 11-A class A1", source_tags: [S6], url: "https://www.rakez.com", confidence: high, note: "RAKEZ App. F mentions a 6-month test certificate (NOC/permit cycle) - out of scope."}
   VAR_RADIUS_CRANE:
     label: Variable-radius cranes (mobile, tower, crawler)
     rules:
-      abu_dhabi: {interval_months: 12, load_test_months: 48, source: "ADS 22/2018 s5.6(ii) + s5.8 (max-load test every 4 years)", url: "https://www.qcc.abudhabi.ae", confidence: high}
-      dubai:     {interval_months: 12, source: "DM GU48 V5.0 Req.1; EIAC Annex B. No load-test interval stated.", url: "https://www.dm.gov.ae", confidence: medium}
-      rak:       {interval_months: 12, source: "RAKEZ Table 11-A class A1. No load-test interval stated.", url: "https://www.rakez.com", confidence: medium}
+      abu_dhabi: {interval_months: 12, load_test_months: 48, source: "ADS 22/2018 s5.6(ii) + s5.8 (max-load test every 4 years)", source_tags: [S1], url: "https://www.qcc.abudhabi.ae", confidence: high}
+      dubai:     {interval_months: 12, source: "DM GU48 V5.0 Req.1; EIAC Annex B. No load-test interval stated.", source_tags: [S3, S4], url: "https://www.dm.gov.ae", confidence: medium}
+      rak:       {interval_months: 12, source: "RAKEZ Table 11-A class A1. No load-test interval stated.", source_tags: [S6], url: "https://www.rakez.com", confidence: medium}
   REVIEW:
     label: Unknown / building lifts / escalators - no rule applied, a person must classify
     rules: {}
